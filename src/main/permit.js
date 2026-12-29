@@ -59,10 +59,10 @@ function outside(p, cwd) {
   } catch { return true; }
 }
 
-// `unsure`: not all of the places are known.
-function risky({ kind, detail, unsure }, cwd) {
+// `unsure`: not all of the places are known. `removes`: an edit that deletes files; `detail` has a line for each of them, and for each place outside the project. `at`: a command runs in this folder, outside the project.
+function risky({ kind, detail, unsure, removes, at }, cwd) {
   if (kind === 'search' || kind === 'fetch') return false;
-  if (!cwd || !detail || unsure) return true;
+  if (!cwd || !detail || unsure || removes || at) return true;
   if (kind === 'read' || kind === 'edit') return outside(detail, cwd);
   if (kind !== 'command') return true;
   const c = detail.replace(SHELL, '').trim().replace(/^("|')([\s\S]*)\1$/, '$2');
@@ -80,14 +80,15 @@ const DOES = [
   ['net', /(?<!\.)\b(curl|wget|iwr|irm|invoke-\w+|start-bitstransfer|ssh|ftp|gh)\b|\bgit\s+(pull|fetch|clone)\b/i],
 ];
 const LOOKS = /^(ls|dir|cat|type|head|tail|wc|pwd|echo|cd|tree|rg|grep|findstr|sort|uniq|which|where|find|test-path|get-|select-|measure-|set-location|sed|git)/i;
-function describe({ kind, detail }, cwd, lang) {
+function describe({ kind, detail, removes, at }, cwd, lang) {
   const t = say(lang).does, d = String(detail || '');
+  if (removes) return d.split('\n').some((p) => !cwd || outside(p, cwd)) ? `${t.remove} ${t.outside}` : t.remove;
   if (kind === 'search' || kind === 'fetch') return '';
   if (kind === 'read' || kind === 'edit') return !cwd || !d || outside(d, cwd) ? t.outside : t[kind];
   if (kind !== 'command') return t.tool;
   const c = d.replace(SHELL, '').trim().replace(/^("|')([\s\S]*)\1$/, '$2'), out = DOES.filter(([, re]) => re.test(c)).map(([k]) => t[k]), known = out.length > 0;
   // Next to a known command, /F and /IM are more likely its options than places.
-  if (cwd && [...placesIn(c), ...namesIn(c)].some((p) => (!known || !/^\/\w{1,4}$/.test(p)) && outside(p, cwd))) out.push(t.outside);
+  if (at || (cwd && [...placesIn(c), ...namesIn(c)].some((p) => (!known || !/^\/\w{1,4}$/.test(p)) && outside(p, cwd)))) out.push(t.outside);
   if (!known) out.push(!plain(c) ? t.unknown : c.split(/&&|\|\||[;|&]/).every((x) => LOOKS.test(x.trim())) ? t.look : t.check);
   return out.join(' ');
 }
@@ -104,7 +105,8 @@ const HEARD = Object.fromEntries(Object.entries(words).filter(([, w]) => w.hear)
 const heard = (t, lang, ...kinds) => HEARD[lang] && t.length <= 60 && kinds.find((k) => HEARD[lang][k].test(t));
 const against = (text, lang) => { const t = ` ${bare(text).replace(/[^\p{L}\p{N}]+/gu, ' ')} `; return !!words[lang]?.hear?.against.map(bare).some((w) => t.includes(/[a-z]/.test(w) ? ` ${w} ` : w)); };
 const LEAD = String.raw`(자|이제|그럼|그러면|네|응|예|어|음|아니요?|아뇨|그래|좋아|오케이|그냥|ok|okay|yes|no|now|just|please|lets)*`;
-const GO = '(시작|들어가|진행|고고?|가)?(하|할|해|합|시|게|래|자|죠|줘|주세|갑|니|다|요|봅|보)*';
+// "Let's look right away" is about the list: never a start.
+const GO = '(?!보|봅)(시작|들어가|진행|고고?|가)?(하|할|해|합|시|게|래|자|죠|줘|주세|갑|니|다|요|봅|보)*';
 // "Let's start the work."
 const START = new RegExp(`^${LEAD}(바로|지금)?작업(을|에|으로)?(바로|지금)?(시작|들어가|들어갑|진행)${GO}$|^${LEAD}(start|begin)(the)?(work|working)(now|rightaway|please)?$`);
 const ASKS = /[?？¿]/; // anywhere: "start now?!"
@@ -117,7 +119,7 @@ function choice(text, lang) {
   const other = heard(t, lang, 'list', 'work'); if (other && !(asks && other === 'work')) return other;
   if (t.length > 34 || /말고|말아|지마|않|안(해|할|돼)|아직|나중|dont|not/.test(t.replace(/^.*(목록|리스트)(은|는)?(말고|안봐도돼요?|필요없(어|고)요?)/, ''))) return null;
   if (!asks && !/\bno\b/i.test(text) && (START.test(t) || new RegExp(`^${LEAD}((최종)?(목록|리스트)(은|는)?(말고|안봐도돼요?|필요없(어|고)요?))?${LEAD}(지금)?(바로|곧바로)(작업|수정)?(을|에|으로)?${GO}$|^${LEAD}(시작|진행)(하자|하죠|해|해줘|해주세요|할게|합시다)요?$|^${LEAD}(start|begin|go)(the)?(work|working|it)?(now|rightaway|straightaway|please)$`).test(t))) return 'work';
-  if (new RegExp(`^${LEAD}((최종)?(목록|리스트)(을|를|부터|먼저|좀|한번|한번만|이나)*(보여|볼|봐|보|확인|띄|열)?|보여|볼|봐|보자|확인)(여|줘|주세|주|줄|래|게|자|볼|보|봅|시|다|할|하|해|워|어|고|싶|요|좀|먼저)*$|^${LEAD}(show|see|seeing)(me)?(the)?(final)?(list|it)(first|please)?$|^${LEAD}(the)?(final)?list(first|please)?$`).test(t)) return 'list';
+  if (new RegExp(`^${LEAD}((최종)?(목록|리스트)(을|를|부터|먼저|좀|한번|한번만|이나)*(보여|볼|봐|보|확인|띄|열)?|(바로|지금)?(보여|볼|봐|보|봅|확인))(여|줘|주세|주|줄|래|게|자|죠|볼|보|봅|시|다|할|하|해|워|어|고|싶|요|좀|먼저)*$|^${LEAD}(show|see|seeing)(me)?(the)?(final)?(list|it)(first|please)?$|^${LEAD}(the)?(final)?list(first|please)?$`).test(t)) return 'list';
   return null;
 }
 // A short answer to one of our own questions, heard by speech recognition. Null: it is about something else.

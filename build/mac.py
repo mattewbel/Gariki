@@ -61,11 +61,12 @@ def icns(png):
 def make(arch, rcodesign):
     if arch not in ('arm64', 'x64'): sys.exit(f'{arch}: arm64 or x64')
     work = WORK / arch; shutil.rmtree(work, ignore_errors=True); work.mkdir(parents=True)
-    links, modes, app = {}, {}, work / f'{NAME}.app'
+    links, modes, terms, app = {}, {}, {}, work / f'{NAME}.app'
     rename = lambda n: n.replace('Electron.app', f'{NAME}.app', 1).replace('Electron Helper', f'{NAME} Helper').replace('Contents/MacOS/Electron', f'Contents/MacOS/{NAME}')
     with zipfile.ZipFile(electron(arch)) as z:
         for i in z.infolist():
             n = rename(i.filename)
+            if n in ('LICENSE', 'LICENSES.chromium.html'): terms['LICENSE.electron.txt' if n == 'LICENSE' else n] = z.read(i)  # Electron's own terms lie beside its app
             if not n.startswith(f'{NAME}.app/') or i.is_dir() or n.endswith(('/default_app.asar', '/electron.icns')): continue
             lang = re.search(r'/([\w-]+)\.lproj/', n)
             if lang and lang[1] not in LANGS: continue
@@ -85,6 +86,7 @@ await a.createPackageWithOptions(from, to, { unpack: '**/THIRD-PARTY.txt', unpac
     shutil.rmtree(src)
 
     shutil.copytree(ROOT / 'build' / 'voice', res / 'voice'); shutil.copy(ROOT / 'LICENSE', res / 'LICENSE.txt')
+    for n, data in terms.items(): (res / n).write_bytes(data)
     (res / 'icon.icns').write_bytes(icns(ROOT / 'build' / 'icon.png'))
     for lang, text in MIC.items():
         d = res / f'{lang}.lproj'; d.mkdir(exist_ok=True); (d / 'InfoPlist.strings').write_text(f'"NSMicrophoneUsageDescription" = "{text}";\n', 'utf8')

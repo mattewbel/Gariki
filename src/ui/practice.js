@@ -4,7 +4,7 @@ const TRY_BAR = [['mouse', 'pointer', 'pointer'], ['draw', 'pencil', 'pen'], ['u
 function openTry(done, last) {
   stopTry(); show('try');
   const [stage, order, trail, box, say, text, bar, cap, panel, menu] = ['#stage', '#shopOrder', '#stage polyline', '#tryMark', '#tryDo', '#tryText', '#tryBar', '#tryCap', '#tryPanel', '#tryMenu'].map($), k = keyLabel(S.hold), voice = S.me === 'voice';
-  const steps = ['draw', 'circle', 'mouse', voice ? 'mic' : 'say', 'lists', 'capt', 'share', 'more', 'clear', 'end', 'approve', 'done'];
+  const steps = ['draw', 'circle', 'mouse', voice ? 'mic' : 'say', 'lists', ...(S.ai === 'voice' ? ['capt'] : []), 'share', 'more', 'clear', 'end', 'approve', 'done']; // without sound the captions always stay
   let step, pts = null, twice = false; // twice: it was switched off and waits to be switched on again
   const [cafe, one, two, , , open, kinds, about1, about2, price1, price2, total, sum] = L.tryShop;
   $('#shop').replaceChildren(el('header', {}, el('h3', { textContent: cafe }), el('small', { textContent: open })), el('nav', {}, ...kinds.map((x) => el('span', { textContent: x }))),
@@ -35,7 +35,7 @@ function openTry(done, last) {
     draw: () => { buttons.draw.classList.add('on'); at('circle', L.tryDraw(k)); },
     mouse: () => { buttons.draw.classList.remove('on'); buttons.mouse.classList.add('on'); if (voice) at('mic'); else write(); },
     mic: () => { light('mic', true, L.micOn); listen(); },
-    lists: () => { panel.hidden = false; at('capt'); },
+    lists: () => { panel.hidden = false; at(S.ai === 'voice' ? 'capt' : 'share'); },
     capt: () => flip('share', () => { cap.hidden = true; light('capt', false); }, () => { cap.hidden = false; light('capt', true); }),
     share: () => flip('more', () => { stage.classList.add('blind'); light('share', false, L.sharingOff); }, () => { stage.classList.remove('blind'); light('share', true, L.sharingOn); }),
     more: () => { menu.hidden = false; at('clear'); },

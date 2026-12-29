@@ -96,7 +96,7 @@ const rest = () => { fb.muted = true; fb.share(false); };
 const displayOf = (id) => screen.getAllDisplays().find((d) => String(d.id) === id);
 // The window with the toolbar covers one display (`base`), and stays there as long as something of it is shown. Every other display they show something of gets a clear window (`pads`) for the pen and the marks.
 // Marks belong to a place on the screen: where something moved they are wrong.
-function cover() {
+function cover(gone = []) { // gone: what is not shown any more, as in the marks
   const shown = new Map(), moved = new Set();
   for (const t of fb.targets) {
     const at = capture.locate(t), was = spots.get(t), display = at?.display || (was && displayOf(was.on)); // a minimized window keeps its place
@@ -113,7 +113,7 @@ function cover() {
   for (const [id, w] of pads) if (id === base || !shown.has(id)) { pads.delete(id); w.destroy(); }
   const now = JSON.stringify([base, ...[...shown].map(([id, d]) => [id, d.bounds])]);
   for (const [id, w] of [[base, overlay], ...pads]) if (!fits(w, shown.get(id).bounds)) w.setBounds(shown.get(id).bounds);
-  if (now !== covered || moved.size) send(overlay, 'screens', { ...screens(), moved: [...moved] });
+  if (now !== covered || moved.size || gone.length) send(overlay, 'screens', { ...screens(), moved: [...moved], gone });
   covered = now;
 }
 // Between monitors with different scaling Windows may need to be told twice, and may round by a pixel.
@@ -229,7 +229,7 @@ async function approve({ ids, model, effort, place }) {
       return new Promise((resolve) => {
         const ask = randomUUID();
         waiting.set(ask, (ok, always) => { if (ok && always && !danger) keep.add(w.kind); resolve(!!ok); });
-        send(home, 'work-ask', ask, { what: String(w.detail || w.kind), kind: w.kind, risky: danger, why });
+        send(home, 'work-ask', ask, { what: String(w.detail || w.kind) + (w.at ? `\n${w.at}` : ''), kind: w.kind, risky: danger, why });
       });
     },
   }).catch((e) => { if (e.message !== 'in-use') { note(f, { ids, outcome: 'failed' }); throw e; } f.held = true; throw new Error(`moved:${JSON.stringify(places(f))}`); });
@@ -346,15 +346,15 @@ const api = {
     const same = (a) => (b) => (a.displayId ? a.displayId === b.displayId : a.windowId === b.windowId && a.owner === b.owner), next = list.map((t) => fb.targets.find(same(t)) || t);
     own(next.filter((t) => !fb.targets.includes(t)));
     const lost = fb.show(next);
-    spots = new Map([...spots].filter(([t]) => next.includes(t))); cover(); remember();
+    const gone = [...spots.keys()].filter((t) => !next.includes(t)).map((t) => t.windowId ?? t.displayId); spots = new Map([...spots].filter(([t]) => next.includes(t))); cover(gone); remember();
     return { lost, film: await film() };
   },
   views: (ids) => { fb.views = fb.views.filter((v) => ids.includes(v.id)); },
   composed: (id, r) => { waiting.get(id)?.(r); waiting.delete(id); },
   muted: (on) => { fb.muted = !!on; if (!on) fb.quiet = false; },
   // The user is speaking right now: remember where their mouse is.
-  point: () => { if (settings.all().mouse) fb.point = screen.getCursorScreenPoint(); },
-  say: (id, text, item, to, typed, views, more, rough, moved) => { if (typed) fb.point = null; fb.say(id, String(text), item && String(item), to, views, !!more, rough === 'late' ? rough : !!rough, moved); },
+  point: () => { if (settings.all().mouse && fb.sharing) fb.point = screen.getCursorScreenPoint(); },
+  say: (id, text, item, to, typed, views, more, rough, moved, dark) => { if (typed) fb.point = null; fb.say(id, String(text), item && String(item), to, views, !!more, rough === 'late' ? rough : !!rough, moved, !!dark); },
   permit: (id, ok) => fb?.permit(id, ok),
   short: (text) => ['allow', 'deny', 'yes', 'no'].includes(intent(String(text), settings.all().lang)),
   share: (on, at) => fb.share(on && !(at <= left)), // pressed before they left the PC: off stays off
@@ -371,7 +371,7 @@ const api = {
   finish: (cut) => finish(false, cut === true),
   skip: () => skip?.(),
   more: () => step('review', 'talk', async () => { fb.held = false; if (!fb.targets.some(capture.locate)) throw new Error('window-gone'); const from = Date.now(); await fb.resume(); fb.back = true; if (left > from) rest(); fb.seekOrca = seekOrca(fb); openOverlay(); home.hide(); if (fb.info.id) fb.warm(); }),
-  shot: (id) => { const f = fb.list.find((x) => x.id === id)?.shot; return f ? url(f) : null; },
+  shot: (id) => { const f = fb?.list.find((x) => x.id === id)?.shot; return f && fs.existsSync(f) ? url(f) : null; },
   // They put a misheard word right in the list before they approve it.
   reword: (id, text) => { if (phase !== 'review' || !String(text).trim()) return; fb.list = fb.list.map((x) => (x.id === id ? { ...x, text: String(text).trim().slice(0, 500) } : x)); note(fb); },
   discard: () => step('review', null, async () => { await fb.close(); fb = null; }),

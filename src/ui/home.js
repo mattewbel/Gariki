@@ -1,4 +1,4 @@
-let starting = false, ran = false, S, all = [], failed = [], limit = 40, older = false, seen = [], many = false, picked = { targets: [] }, review, place = '', ticks = new Map(), only = '';
+let starting = false, ran = false, S, all = [], failed = [], limit = 40, older = false, seen = [], many = false, picked = { targets: [] }, review, place = '', chose = {}, ticks = new Map(), only = '';
 // Who each voice sounds like: its half of the list, its words in L.tones, its name. OpenAI and Supertonic do not say it for these, so it comes from measuring their pitch.
 const VOICE = {
   juniper: ['female', 'open'], vale: ['female', 'bright'], maple: ['female', 'cheerful'], glimmer: ['female', 'savvy'], fathom: ['male', 'easy'], orbit: ['male', 'calm'], cove: ['male', 'composed'], ember: ['male', 'confident'], breeze: ['neutral', 'animated'],
@@ -294,21 +294,21 @@ function openTab() {
 const talks = () => S.me === 'voice' || S.ai === 'voice';
 function drawNotice(agent) {
   $('#notice p').replaceChildren(...rich(L.noticeSee(NAMES[agent], COMPANY[agent])));
-  $('#notice ul').replaceChildren(...[talks() && (S.voiceMode === 'pc' ? L.noticePc : L.noticeVoice), S.history === 'photo' ? L.noticePhotos : L.noticeShots, S.history !== 'off' && L.noticePast].filter(Boolean).map((t) => el('li', {}, ...rich(t))));
+  $('#notice ul').replaceChildren(...[talks() && (S.voiceMode === 'pc' ? L.noticePc : L.noticeVoice(S.ai === 'voice' && !pcReads())), S.history === 'photo' ? L.noticePhotos : L.noticeShots, S.history !== 'off' && L.noticePast].filter(Boolean).map((t) => el('li', {}, ...rich(t))));
 }
 // `p`: what they had picked. An answer to a question about one session never counts for another.
 async function start(paid, tidy, p = { ...picked }) {
   // Once for each company that gets something: another AI or another voice is a new question.
-  const seen = [].concat(S.noticeSeen || []), mine = `${p.session.agent}/${talks() ? S.voiceMode : ''}`;
+  const seen = [].concat(S.noticeSeen || []), mine = `${p.session.agent}/${talks() ? S.voiceMode + (S.ai === 'voice' && !pcReads() ? '+' : '') : ''}`; // +: the answers go there too
   if (!seen.includes(mine)) { drawNotice(p.session.agent); if (!(await confirmBox('#notice'))) return; await save({ noticeSeen: [...seen.filter((x) => x !== true), mine] }); }
   if (starting) return;
-  const { session: s, targets } = p; // the user may click on while it opens
+  const { session: s, targets } = p, lock = (on) => { for (const q of ['#howMany', '#targets', '#who', '#brain', '#quick', '#gear', '#history']) $(q).inert = on; }; // else they see another choice than the one on its way
   const from = Date.now(), tick = tidy === 'first' && setInterval(() => { const n = Math.floor((Date.now() - from) / 1000); $('#start').textContent = `${L.tightNow} ${L.time(Math.floor(n / 60), n % 60)}`; }, 1000);
   if (tick) show('view');
-  starting = true; $('#start').disabled = $('#again').disabled = $('#resume').disabled = true; $('#start').textContent = L.starting;
+  starting = true; lock(true); $('#start').disabled = $('#again').disabled = $('#resume').disabled = true; $('#start').textContent = L.starting;
   let bad;
-  try { await pt.call('start', { session: { ...s, talk: s.shown, chosen: s.talk }, targets: targets.map(({ displayId, windowId, owner, name }) => ({ displayId, windowId, owner, name })), paid: paid === true, tidy, over: p.over }); S.last = S.history === 'off' ? null : { agent: s.agent, id: s.id, targets, talk: s.talk }; Object.assign(picked, { session: s, targets }); ran = true; ticks.clear(); } catch (e) { bad = why(e); }
-  clearInterval(tick); starting = false; $('#start').textContent = L.start; $('#again').disabled = false;
+  try { await pt.call('start', { session: { ...s, talk: s.shown, chosen: s.talk }, targets: targets.map(({ displayId, windowId, owner, name }) => ({ displayId, windowId, owner, name })), paid: paid === true, tidy, over: p.over }); S.last = S.history === 'off' ? null : { agent: s.agent, id: s.id, targets, talk: s.talk }; Object.assign(picked, { session: s, targets }); ran = true; ticks.clear(); chose = {}; } catch (e) { bad = why(e); }
+  clearInterval(tick); starting = false; lock(false); $('#start').textContent = L.start; $('#again').disabled = false;
   if (bad === 'stopped') return note(); // they went back
   // The plan is used up: without it there is no plan voice, and Codex does not answer.
   if (bad?.startsWith('out:')) {
@@ -358,7 +358,8 @@ function drawReview() {
   if (off.length) out.push(el('h3', { textContent: L.leftOut }), ...off.map((x) => row(x, null)));
   $('#items').replaceChildren(...(out.length ? out : [el('p', { className: 'empty', textContent: L.reviewNone })]));
   room = null; drawRoom(); if (review.agent === 'codex' && !review.settling) askRoom(drawRoom);
-  [place] = review.places; drawHow(); $('#items .new')?.parentElement.scrollIntoView({ block: 'nearest' });
+  place = review.places.includes(chose.place) ? chose.place : review.places[0]; if (chose.want) review.want = chose.want; // chosen before they talked on
+  drawHow(); $('#items .new')?.parentElement.scrollIntoView({ block: 'nearest' });
 }
 const drawRoom = () => { $('#workLow').textContent = !room || review?.agent !== 'codex' || room.left > 10 ? '' : (room.out ? L.workOut : L.workLow(room.left)) + backAt(room) + (room.paid ? ` ${L.outPaid}` : ''); };
 // Their last words are still being worked into the list: say what we wait for and how long, right above the button that cannot be pressed yet.
@@ -378,7 +379,7 @@ async function drawHow() {
   const r = review, { own, want } = r, m = $('#workModel'), e = $('#workEffort');
   drawUse(r.usage); count();
   $('#where').hidden = r.places.length < 2;
-  $('#places').replaceChildren(...r.places.map((v) => el('label', {}, radio('place', v === place, () => { place = v; $('#placeMoved').hidden = true; drawHow().then(() => document.querySelector('input[name=place]:checked')?.focus()); }), L.placeNames[v])));
+  $('#places').replaceChildren(...r.places.map((v) => el('label', {}, radio('place', v === place, () => { place = chose.place = v; $('#placeMoved').hidden = true; drawHow().then(() => document.querySelector('input[name=place]:checked')?.focus()); }), L.placeNames[v])));
   $('#how').hidden = !!place; $('#placeHint').textContent = L.thereHint[place];
   if (place) return;
   const draw = (list) => {
@@ -391,7 +392,8 @@ async function drawHow() {
       e.value = wish || (keep ? '' : ['high', 'medium'].find((x) => has.includes(x)) || has[0]);
       e.disabled = e.options.length < 2; drawSum();
     };
-    m.onchange = levels; e.onchange = drawSum; levels();
+    const keep = () => { r.want = chose.want = { model: m.value, effort: e.value }; chose.place = place; };
+    m.onchange = () => { levels(); keep(); }; e.onchange = () => { drawSum(); keep(); }; levels();
   };
   draw([]);
   const list = await getModels(r.agent);
@@ -478,7 +480,7 @@ pt.on('review', (r) => {
   picked.targets = r.targets; // they may have changed what they show
   if (picked.session) picked.session = { ...picked.session, id: r.id }; // a new session has got its id by now
   // They said so. But only what was agreed, all of it and nothing else: if the ticks differ, they look first.
-  if (r.now && !r.settling && checked().length && checked().join() === r.list.filter((x) => x.status === 'agreed').map((x) => x.id).join()) approve();
+  if (r.now && !r.settling && place === (chose.place ?? place) && checked().length && checked().join() === r.list.filter((x) => x.status === 'agreed').map((x) => x.id).join()) approve();
 });
 pt.on('work-text', (t) => { $('#result').textContent = plain(t); });
 // Every AI has its own words for what it does.
@@ -523,8 +525,8 @@ $('#history').onclick = () => { pastFrom = document.querySelector('main:not([hid
 $('#recordGo').onclick = () => { const s = all.find((x) => x.agent === record.agent && x.id === record.session); if (s) pickScreen(s); };
 const forget = (title) => { $('#forget h2').textContent = title; return confirmBox('#forget'); };
 $('#recordDel').onclick = async () => { if (!(await forget(L.recordAsk))) return; await pt.call('past:remove', record.id); openPast(); };
-$('#pastWipe').onclick = async () => { if (!(await forget(L.pastAsk))) return; await pt.call('past:clear'); S.last = null; openPast(); };
-$('#pastWipe2').onclick = async () => { if (!(await forget(L.pastAsk))) return; await pt.call('past:clear'); S.last = null; $('#pastWipe2').textContent = L.pastWiped; };
+$('#pastWipe').onclick = async () => { if (!(await forget(L.pastAsk))) return; await pt.call('past:clear'); S.last = null; drawRecent(); openPast(); };
+$('#pastWipe2').onclick = async () => { if (!(await forget(L.pastAsk))) return; await pt.call('past:clear'); S.last = null; drawRecent(); $('#pastWipe2').textContent = L.pastWiped; };
 
 /* ---------- microphone: choice and test ---------- */
 const micPick = el('select'), micGo = el('button', { type: 'button' }), micBars = el('span', { className: 'bars' }, el('i'), el('i'), el('i'), el('i')), micSaid = el('p', { role: 'status' });
@@ -581,8 +583,8 @@ const row = (state, title, text, ...more) => el('div', { className: `c ${state}`
 // The voice, with its three ways right here once they press "change", or when the chosen one does not work yet.
 let voiceAt = null, codexIs = null, payOpen = null;
 function drawVoiceRow() {
-  const on = talks(), codex = codexIs, sub = S.voiceMode === 'subscription', busy = S.voiceMode === 'pc' && getting != null, ok = sub ? codex?.plan : S.voiceMode === 'pc' ? S.offline || busy : S.hasApiKey;
-  const text = !on ? L.voiceNoneHint : sub ? (ok ? L.voiceSubOk : codex ? L.voiceSubNo : L.checking) : S.voiceMode === 'pc' ? (busy ? L.offLater(getting) : ok ? L.offReady : L.offNeed) : ok ? L.apiPay : L.noKey;
+  const on = talks(), codex = codexIs, sub = S.voiceMode === 'subscription', busy = S.voiceMode === 'pc' && getting != null, ok = sub ? codex?.plan : S.voiceMode === 'pc' ? S.offline || busy || S.me !== 'voice' : S.hasApiKey;
+  const text = !on ? L.voiceNoneHint : sub ? (ok ? L.voiceSubOk : codex ? L.voiceSubNo : L.checking) : S.voiceMode === 'pc' ? (busy ? L.offLater(getting) : S.offline ? L.offReady : ok ? L.useFree : L.offNeed) : ok ? L.apiPay : L.noKey;
   // Without a voice the way that works now is the first button.
   $('#readyChat').classList.toggle('main', on && !ok && (!sub || !!codex)); $('#readyGo').classList.toggle('main', !on || !!ok || (sub && !codex));
   const at = voiceAt?.contains(document.activeElement) && document.activeElement, open = on && (payOpen ?? (!ok && (!sub || !!codex))), change = el('button', { textContent: !on ? L.voiceUse : open ? L.close : L.change, ariaExpanded: String(open), onclick: async () => { if (!on) { await save({ me: 'voice', ai: 'voice' }); drawSettings(); payOpen = true; return checkAll(); } payOpen = !open; drawVoiceRow(); } });

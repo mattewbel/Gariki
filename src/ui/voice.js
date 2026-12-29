@@ -25,7 +25,8 @@ const repeats = (text, told, yet) => { const t = letters(text), s = letters(told
 const resend = (sdp) => sdp.replace(/a=rtpmap:(\d+) opus\/48000\/2\r\n/, '$&a=rtcp-fb:$1 nack\r\n');
 class Voice {
   constructor({ onState, onHeard, onPoint, onSaid, onAsk, onLevel, onEcho, onWeak, onMute, onRead, waits }) {
-    Object.assign(this, { onState, onHeard, onPoint, onSaid, onAsk, onLevel, onEcho, onWeak, onMute, onRead, waits, heard: '', line: '', text: '', since: 0, playing: 0, echoes: 0 });
+    this.handed = 0; // how often words of theirs went on to the AI
+    Object.assign(this, { onState, onHeard, onPoint, onSaid, onAsk: (...a) => { this.handed++; this.loud = 0; onAsk(...a); }, onLevel, onEcho, onWeak, onMute, onRead, waits, heard: '', line: '', text: '', since: 0, playing: 0, echoes: 0 });
     pt.on('speak', (...a) => this.speak(...a));
     pt.on('voice-down', (m) => { if (this.on && !this.asks) this.#down(m); }); // while it is being opened, open() tells why it failed
     pt.on('voice-talking', (on) => {
@@ -125,7 +126,7 @@ class Voice {
     if (this.pc !== pc || this.mics !== n) return mic.getTracks().forEach((t) => t.stop()); // switched off while Windows was opening it
     this.mic = mic;
     this.ac = new AudioContext(this.mode === 'pc' ? { sampleRate: 16000 } : {});
-    this.stopMeter = meter(this.ac, mic, this.onLevel);
+    this.stopMeter = meter(this.ac, mic, (v) => { if (v > 0.35) this.loud = Date.now(); this.onLevel(v); });
   }
   #dropMic() { this.mics = (this.mics || 0) + 1; this.stopMeter?.(); this.mic?.getTracks().forEach((t) => t.stop()); this.stopMeter = this.ac = this.mic = null; }
   // Real silence, not an empty track: the voice model only moves on, and speaks, while sound keeps arriving.
@@ -206,13 +207,14 @@ class Voice {
   // -> true when that took too long and words may be missing.
   async settled(end) {
     const pc = this.mode === 'pc', wait = pc ? 8000 : 1300, until = Date.now() + (end ? (pc ? 4000 : 2500) : pc ? 20000 : 8000), waiting = () => this.live && !!this.pending && Date.now() - this.pending < wait;
-    const had = this.mic; if (end) this.#dropMic(); // also one that Windows is still opening
+    const had = this.mic; let hoped = null; if (end) this.#dropMic(); // also one that Windows is still opening
     if (end && had) {
+      if (!pc && !this.pending && Date.now() - this.loud < 1500) { this.pending = Date.now(); hoped = this.handed; } // they just spoke, and the first word of it is still on its way
       if (!pc) this.sender?.replaceTrack(this.#silence()); else if (this.pending === Infinity) pt.call('voice:pcm', new Float32Array(16000 * (S.pause + 0.4))); // silence ends the sentence
     }
     while (waiting() && Date.now() < until) await new Promise((r) => setTimeout(r, 80));
     if (this.#echo(this.heard)) this.heard = '';
-    const text = this.heard.trim(), cut = waiting();
+    const text = this.heard.trim(), cut = waiting() || (!text && hoped === this.handed); // or it never came
     this.pending = 0;
     if (text) { this.heard = ''; this.last = this.torn = this.userTurn; this.gave = text; this.taken = this.userTurn ? 0 : Date.now() + 3000; // a service that numbers its turns: known by the number, else by the time
       this.onAsk(null, text, true); }

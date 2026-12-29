@@ -26,7 +26,7 @@ const seconds = () => spoken + (call?.since ? (Date.now() - call.since) / 1000 :
 
 // Everything stays on this PC. The window sends the microphone as 16 kHz samples and gets back text and speech.
 async function openPc(emit, listen) {
-  if (!offline.ready()) throw new Error(offline.downloading() ? 'models-soon' : 'no-models');
+  if (listen && !offline.ready()) throw new Error(offline.downloading() ? 'models-soon' : 'no-models');
   const { lang } = settings.all(), c = (call = { close: async () => offline.stop() });
   speakHere(c, emit, lang);
   await offline.start(listen, lang, (m) => {
@@ -80,8 +80,9 @@ async function openSubscription(sdp, dir, emit, stale) {
   stale();
   const threadId = r.thread.id, on = {};
   const plan = (_id, text) => codex.call('thread/realtime/appendSpeech', { threadId, text: readOut(text) }), c = (call = { speak: plan });
-  const own = (yes) => { c.own = yes; if (!yes) { c.speak = plan; c.hush = null; } emit('voice-own', yes); };
-  const loaded = !here() ? own(false) : (speakHere(c, emit, lang), offline.start(false, lang, (m) => { if (call === c && m.type === 'down') { own(false); emit('unspoken'); } }).then(() => { if (call === c) own(true); }, () => { if (call === c) own(false); }));
+  // When the voice of this PC breaks, the caption takes over: the other one would send the answers to OpenAI, which they did not choose.
+  const own = (yes) => { if (call === c) emit('voice-own', yes); }, mute = () => { if (call === c) emit('unspoken'); };
+  const loaded = !here() ? own(false) : (speakHere(c, emit, lang), offline.start(false, lang, (m) => { if (m.type === 'down') mute(); }).catch(mute).then(() => own(true)));
   c.close = async () => { if (c.hush) offline.stop(); for (const k in on) codex.off(k, on[k]); await codex.call('thread/realtime/stop', { threadId }).catch(() => {}); };
   const mine = (f) => (p) => p.threadId === threadId && f(p);
   const answer = new Promise((resolve, reject) => {

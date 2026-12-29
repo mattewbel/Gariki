@@ -95,8 +95,9 @@ const account = async () => ({}); // it says so only when its list is asked for:
 function wants({ toolCall: t }) {
   const i = Object.fromEntries(Object.entries(t.rawInput || t.args || {}).map(([k, v]) => [k.toLowerCase(), v])), at = i.path ?? i.filepath ?? i.absolutepath ?? t.locations?.[0]?.path;
   if (i.commandline ?? i.command) return { kind: 'command', detail: String(i.commandline ?? i.command) };
-  if (i.url) return { kind: 'fetch', detail: String(i.url) };
-  if (/web/i.test(t.name) && i.query) return { kind: 'search', detail: String(i.query) };
+  const changes = ['edit', 'delete', 'move', 'execute'].includes(t.kind);
+  if (i.url && !changes) return { kind: 'fetch', detail: String(i.url) };
+  if (/web/i.test(t.name) && i.query && !changes) return { kind: 'search', detail: String(i.query) };
   if (['read', 'edit'].includes(t.kind) && at) return { kind: t.kind, detail: String(at) };
   return { kind: 'tool', detail: String(t.title || t.name || '') };
 }

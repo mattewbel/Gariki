@@ -74,7 +74,7 @@ function find(name, dirs) {
 
 const quote = (a) => { if (/["%\r\n]/.test(a)) throw new Error('Unexpected character in an argument.'); return `"${a}"`; };
 function run(name, args, opts = {}) {
-  const file = find(name), o = { cwd: os.homedir(), windowsHide: true, env: cleanEnv(), ...opts };
+  const file = find(name), o = { windowsHide: true, env: cleanEnv(), ...opts, cwd: opts.cwd || os.homedir() };
   if (MAC) return spawn(file, args, { ...o, detached: true }); // a group of its own, so that kill() reaches all of it
   if (file.endsWith('.exe')) return spawn(file, args, o);
   return spawn(process.env.ComSpec, ['/d', '/s', '/c', `"${[file, ...args].map(quote).join(' ')}"`], { ...o, windowsVerbatimArguments: true });
@@ -113,7 +113,7 @@ function kill(p) {
       end('SIGTERM'); const late = setTimeout(end, 1500, 'SIGKILL'); p.once('exit', () => { clearTimeout(late); try { process.kill(-p.pid, 'SIGKILL'); } catch { /* nobody is left */ } });
       return;
     }
-    spawn(path.join(process.env.SystemRoot, 'System32', 'taskkill.exe'), ['/PID', String(p.pid), '/T', '/F'], { windowsHide: true }).on('error', () => p.kill());
+    spawn(path.join(process.env.SystemRoot, 'System32', 'taskkill.exe'), ['/PID', String(p.pid), '/T', '/F'], { windowsHide: true }).on('error', () => p.kill()).on('exit', (code) => { if (code) p.kill(); });
   });
 }
 if (MAC) pathDirs(); // now, because the others look for those folders when they are loaded

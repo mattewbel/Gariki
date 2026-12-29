@@ -31,6 +31,14 @@ test('only the words of the agent are heard; what the voice answers by itself is
   c.user('목걸이는?', 'u3'); c.hands('d3', 'u3'); assert.deepEqual(c.asked.at(-1), ['d3', '목걸이는?'], 'the next words are not lost');
 });
 
+test('words spoken right before the end that never came are told about, also when the line breaks', async (t) => {
+  for (const [how, cut] of [['nothing', true], ['breaks', true], ['comes', false]]) {
+    const c = await call(t); c.v.mic = { getTracks: () => [], getAudioTracks: () => [] }; c.v.sender = null; c.v.loud = Date.now(); const end = c.v.settled(true);
+    if (how === 'breaks') c.v.dc.onclose(); if (how === 'comes') c.v.onAsk('d1', 'Cancel that');
+    assert.equal(await end, cut, how);
+  }
+});
+
 test('words that the voice neither answers nor hands over go to the agent after a while', async (t) => {
   const c = await call(t);
   c.user('표시 좀', 'u1'); await wait(3000); c.user(' 치워 줘', 'u1'); await wait(3000); assert.equal(c.asked.length, 0, 'still speaking');

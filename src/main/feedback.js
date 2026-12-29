@@ -19,7 +19,7 @@ const brief = (what) => { const s = String(what || ''); try { return (/^https?:/
 class Feedback {
   constructor({ agent, targets, dir, lang, ui, set = {} }) {
     Object.assign(this, { agent, targets, dir, lang, ui, set }); // targets: the screens and windows they show, see capture.js; set: the user's settings when they began; ui: { compose, clip, marks, list, answer, tell, log, permit, finish, count, busy, error, gone }
-    this.list = []; this.inbox = []; this.views = []; this.first = true; this.sharing = true; this.n = 0;
+    this.list = []; this.inbox = []; this.views = []; this.from = new Map(); this.first = true; this.sharing = true; this.n = 0; // from: which screen a picture shows, and whether they marked something in it
     this.log = []; this.answers = this.tokens = this.settled = this.stops = 0; this.permits = Promise.resolve();
     agent.onUsage = (n) => { this.tokens += n; ui.count(); };
   }
@@ -37,7 +37,12 @@ class Feedback {
     return v.id;
   }
 
+  #under(m) { return under(this.targets.map((t) => ({ target: t, at: capture.locate(t) })), m.on, { x: m.x + m.w / 2, y: m.y + m.h / 2 }); }
+
   async #grab(target) { const v = await capture.grab(target, this.set.shotSize); return v && Object.assign(v, { target }); }
+
+  // Only what they marked goes along with the work, and nothing of a screen they took away since.
+  #goes(file) { const s = this.from.get(file); return !!s?.marks && this.targets.includes(s.target); }
 
   // Another screen, one more, or one less. No picture of what they took away is sent any more, like after share(false). -> the ids of the pictures that are gone.
   show(targets) {
@@ -64,7 +69,7 @@ class Feedback {
   #end(now, { list, asks }) { const agreed = this.#agreed(); if (now && (this.look || this.shut)) { this.lost = true; now = false; } this.ui.finish(now && agreed.length > 0 && !this.list.some((x) => x.status === 'asking' && !asks.has(x.id)) && agreed.every((x) => list.get(x.id) === x.text)); }
   // Off means off: a picture that was being made when they stopped sharing is not sent, even if they share again at once.
   // `shut`: they pressed "end" and only have words left to send. Nothing new of the screen goes with those.
-  share(on) { this.sharing = !!on; if (on) this.shut = false; else { this.stops++; this.views = []; this.seen = null; } }
+  share(on) { this.sharing = !!on; if (on) this.shut = false; else { this.stops++; this.views = []; this.seen = this.point = null; } }
 
   // The first question would wait until the agent has read its rules and the whole conversation: 20 seconds and more. So it does that before the user says anything.
   // What they say meanwhile waits: stopped, it would have to begin again. When it fails, the first question brings the rules as before.
@@ -92,7 +97,8 @@ class Feedback {
   // `rough`: taken before the voice had finished the sentence. "Start now" may have gone on with "no, wait", so they see the list first.
   // 'late': the voice never said that the sentence was over. Probably it was, so nothing is missing, but it allows and starts nothing.
   // `moved`: the agent's frames that they moved, as places on the displays.
-  say(id, text, item, to, views, more, rough, moved) {
+  // `dark`: they began to say it while the screen was off.
+  say(id, text, item, to, views, more, rough, moved, dark) {
     if (this.closed) return;
     this.replyTo = id; if (more || (rough && rough !== 'late')) this.look = true;
     this.#log('me', text, item);
@@ -118,7 +124,8 @@ class Feedback {
     if (i === 'end' && more) return;
     if (i === 'end') { if (this.#busy && this.set.finish !== 'list') this.endAfter = true; else this.#askEnd(); return; } // nothing to ask: off at once, the running answer still counts
     this.endAfter = wantsEnd(text, this.lang);
-    this.inbox.push({ id, text, item, ending, later, views, moved, point: this.point }); this.point = null;
+    const shared = this.sharing && !dark; // `target`: what a frame they moved stands on now, which may be gone when it is their turn
+    this.inbox.push({ id, text, item, ending, later, views: views || this.views.map((v) => v.id), moved: moved?.map((m) => ({ ...m, target: this.#under(m) })), point: this.set.shots === 'marked' || !shared ? null : this.point, shared }); if (shared) this.point = null;
     // About another entry: next in line. While the agent sums up the conversation it is not stopped either: it would have to begin again.
     if (this.running) { if (this.turn.item === item) { this.turn.cut = true; if (!this.turn.tidy && !this.turn.warm) this.agent.interrupt(); } return; }
     this.running = this.#answer();
@@ -128,14 +135,14 @@ class Feedback {
     let batch = [];
     try {
       while (this.inbox.length && !this.closed) {
-        // What was said about different entries is asked one after the other.
-        const all = [...batch, ...this.inbox.splice(0)], other = all.findIndex((b) => b.item !== all[0].item);
+        // What was said about different entries, or while the screen was off, is asked one after the other.
+        const all = [...batch, ...this.inbox.splice(0)], other = all.findIndex((b) => b.item !== all[0].item || b.shared !== all[0].shared);
         batch = other < 0 ? all : all.slice(0, other); if (other > 0) this.inbox.push(...all.slice(other));
         try {
-          const { interrupted, again } = await this.#ask(batch.map((b) => b.text).join('\n'), batch[0].item, { ...batch.at(-1), ending: batch.find((b) => b.ending?.open)?.ending, later: batch.some((b) => b.later), views: batch.every((b) => b.views) ? batch.flatMap((b) => b.views) : null });
+          const { interrupted, again } = await this.#ask(batch.map((b) => b.text).join('\n'), batch[0].item, { ...batch.at(-1), ending: batch.find((b) => b.ending?.open)?.ending, later: batch.some((b) => b.later), views: batch.flatMap((b) => b.views), moved: batch.findLast((b) => b.moved)?.moved }); // words without `moved` left the frames for later, an empty one says that there are none
           if (again) this.inbox.unshift(...batch);
           if (again || !interrupted) batch = [];
-          else if (!this.inbox.length && !this.closed) throw new Error('The AI stopped before it answered.'); // by itself, not for new words of theirs
+          else if (!this.turn.cut && !this.closed) throw new Error('The AI stopped before it answered.'); // by itself, not for new words of theirs
         } catch (e) { batch = []; this.endAfter = false; this.lost = this.wrap; this.missed = this.look = true; if (!this.closed) this.ui.error(e.message); } // what waits behind it still gets its turn; ending does not, or a lost "cancel that" would be worked on
       }
     } finally { this.running = null; this.#stage(false); }
@@ -168,7 +175,7 @@ class Feedback {
     if (!live()) return [];
     this.#stage('look');
     const drawn = this.views.filter((v) => !only || only.includes(v.id)), off = () => this.wrap || this.shut; // after the end nobody looks at the screen any more
-    const pointed = (moved || []).map((m) => under(this.targets.map((t) => ({ target: t, at: capture.locate(t) })), m.on, { x: m.x + m.w / 2, y: m.y + m.h / 2 })); // where the frames are now that they moved
+    const pointed = moved.map((m) => m.target); // where the frames are now that they moved
     const rest = off() ? [] : this.targets.filter((t) => !drawn.some((v) => v.target === t) && (this.set.shots !== 'marked' || pointed.includes(t)));
     const fresh = (await Promise.all(rest.map((t) => this.#grab(t)))).filter(Boolean);
     for (const v of fresh) v.id = ++this.n;
@@ -183,7 +190,7 @@ class Feedback {
       await fs.writeFile(file, png);
       return { file, marks, view: v, pointer: marks ? null : p };
     })).finally(() => { this.making = false; });
-    if (live() && !this.closed) return shots;
+    if (live() && !this.closed) { for (const s of shots) this.from.set(s.file, { target: s.view.target, marks: s.marks }); return shots; }
     await Promise.all(shots.map((s) => fs.rm(s.file))); // stopped while the pictures were being made
     return [];
   }
@@ -194,15 +201,17 @@ class Feedback {
     return data && live() && !this.shut && !this.closed ? data : null;
   }
 
-  async #ask(said, item, { id: replyTo, ending, later, point, views, moved }) {
+  async #ask(said, item, { id: replyTo, ending, later, point, views, moved, shared }) {
     const focus = item && this.list.find((x) => x.id === item);
-    const turn = (this.turn = { item, ending, said }), { stops } = this, live = () => this.sharing && this.stops === stops;
+    moved = (moved || []).filter((m) => m.target && this.#under(m) === m.target);
+    const turn = (this.turn = { item, ending, said }), { stops } = this, live = () => shared && this.sharing && this.stops === stops; // `shared`: words said while the screen was off never get a picture later
     this.#stage('think');
     const shots = await this.#images(point, live, views, moved), clip = shots.some((s) => s.view.target === this.targets[0]) && await this.#clip(live); // it shows the first of the screens: not when they marked another one only
     return this.#send({ said, focus, replyTo, turn, shots, clip, live, moved, later });
   }
 
   async #send({ said, focus, replyTo, turn, shots, clip, live, moved = [], later }) {
+    let odd = false; // its list changed another entry than the one they spoke about, or named one twice: we cannot know what it meant
     const { ending } = turn, last = shots.at(-1), main = shots.findLast((s) => s.marks) || shots.find((s) => s.pointer) || last; // main: the one the words are about
     if (this.closed) return { interrupted: true };
     this.#stage('think');
@@ -211,7 +220,7 @@ class Feedback {
     const facts = (s) => ({ width: s.view.width, height: s.view.height, marks: s.marks, pointer: s.pointer }), many = new Set(shots.map((s) => s.view.target)).size > 1, changed = this.changed && live() && this.targets.map((t) => t.name); // not even a name while nothing is shared
     const image = last && { ...facts(last), marks: shots.some((s) => s.marks), clip: !!clip && this.targets[0].name, ...(many && { pics: shots.map((s) => ({ ...facts(s), name: s.view.target.name })) }) };
     if (main && live()) this.seen = main.view;
-    const withdrawn = () => shots.length > 0 && !live();
+    const withdrawn = () => shots.length > 0 && (!live() || (this.shut && (!!clip || !shots.every((s) => this.views.includes(s.view))))); // after the end only what they had marked still goes
     let shown = '', spoken = null, now = '', told = 0, looks = 0, answered = false; const began = Date.now(); // of the message that is coming in: its list, what was read of it, and all of it so far
     // What only an earlier message of this answer had was taken back by a later one. What it said about the entries from before still counts.
     // `undo`: the answer did not come to its end, so its list does not count at all.
@@ -220,8 +229,9 @@ class Feedback {
     const speak = (t) => { spoken = t; if (!answered) this.answers++; answered = true; if (t) this.#log('ai', t, focus?.id); this.ui.answer(replyTo, t, shots.map((s) => s.view.id)); };
     const show = (ui) => {
       shown = JSON.stringify(ui);
-      if (ui.marks) this.ui.marks(last ? ui.marks.map((m) => { const v = placeOf((shots[m.pic - 1] || last).view); return { ...m, ...toScreen(m, v), on: String(v.display.id) }; }) : []);
+      if (ui.marks) this.ui.marks(last ? ui.marks.map((m) => { const v = placeOf((shots[m.pic - 1] || last).view); return { ...m, ...toScreen(m, v), on: String(v.display.id), of: v.target.windowId ?? v.target.displayId }; }) : []);
       if (ui.list) {
+        const ids = ui.list.map((x) => x.id).filter(Boolean); odd ||= new Set(ids).size < ids.length || (!!focus && ids.length > 0 && (!ids.includes(focus.id) || ui.list.some((x) => x.id !== focus.id && !old0.some((o) => o.id === x.id && o.text === x.text && o.status === x.status))));
         const old = new Map(before.map((x) => [x.id, x.text]));
         const next = focus ? ui.list.filter((x) => x.id === focus.id).slice(0, 1) : ui.list, pic = !focus || image?.marks ? main?.file : null;
         this.list = ours = mergeList(this.list.filter((x) => old.has(x.id)), next).map((x) => (old.get(x.id) === x.text ? x : { ...x, shot: pic || x.shot }));
@@ -264,7 +274,8 @@ class Feedback {
     this.first = this.missed = false; if (changed) this.changed = false; this.views = this.views.filter((v) => !v.asked); // what they drew meanwhile belongs to the next question
     const a = parseAnswer(r.text, image);
     if (a.ui && shown !== JSON.stringify(a.ui)) show(a.ui); // an earlier message of the same answer may have had another list: the last one counts
-    if (!a.ui?.list || a.ui.broken) { this.look = true; if (this.wrap) this.lost = true; } // we cannot know what their words changed
+    if (odd) this.missed = true;
+    if (!a.ui?.list || a.ui.broken || odd) { this.look = true; if (this.wrap) this.lost = true; } // we cannot know what their words changed
     if (a.speech !== spoken) speak(a.speech);
     this.ui.count();
     // Their choice counts only as an answer to our own question, asked right before. What only the agent took for "start" opens the list: nothing starts without their own clear words or a click.
@@ -276,7 +287,7 @@ class Feedback {
   async #approved(ids) {
     await this.running; // an unfinished question must not end up in the session that may edit
     const items = this.list.filter((x) => ids.includes(x.id) && x.status !== 'cancelled');
-    return { items, images: !this.sharing || this.set.attach === false ? [] : [...new Set(items.map((x) => x.shot).filter(Boolean))].slice(-3) };
+    return { items, images: !this.sharing || this.set.attach === false ? [] : [...new Set(items.map((x) => x.shot).filter((f) => this.#goes(f)))].slice(-3) };
   }
   // The user can press stop while the agent is still being made ready.
   stop() { this.stopped = true; return this.agent.interrupt(); }

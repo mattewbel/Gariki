@@ -57,7 +57,8 @@ def check(path):
     for f in sorted({n.split('.framework/')[0] for n in files if '.framework/' in n}):
         if not {f'{f}.framework/{x}' for x in ('Versions/Current', 'Resources', posixpath.basename(f))} <= set(links): fail('links of the framework', f)
     if not any(n.endswith('/Contents/Resources/voice/voice.bin') for n in files): fail('no voice')
-    if f'{app}/Contents/Resources/LICENSE.txt' not in files: fail('no license')
+    for n in ('LICENSE.txt', 'LICENSE.electron.txt', 'LICENSES.chromium.html'):
+        if not files.get(f'{app}/Contents/Resources/{n}'): fail('no license', n)
     machos = {n: signature(d) for n, d in files.items() if d[:4] == MAGIC}
     for n, s in machos.items():
         if not s: fail('not signed', n)

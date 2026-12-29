@@ -129,11 +129,11 @@ class CodexSession {
 
   // The program behind it ended and another one runs now: the copy we talked to went with it. -> true when there is a new one.
   async again() {
-    if (!this.id || this.home === server.proc) return false;
+    if (!this.id || (server.proc && this.home === server.proc)) return false;
     if (this.original) { this.id = this.original; await this.open(); return true; }
     await server.start(); const { proc } = server;
     if (!(await this.#resume(this.id, await noTools(this.info.cwd, this.web)))) throw new Error('in-use');
-    this.home = proc;
+    this.home = proc; server.off('thread/tokenUsage/updated', this.count).on('thread/tokenUsage/updated', this.count);
     return true;
   }
 
@@ -175,7 +175,7 @@ class CodexSession {
       // A list sent while the server is still letting go of the chat is never answered: wait until it says it has.
       let on;
       const closed = new Promise((r) => server.on('thread/closed', (on = (p) => p.threadId === threadId && r())));
-      await this.close(); this.was = null;
+      await this.close(); this.was = this.home = null; // when they talk on after all, again() opens it anew
       await Promise.race([closed, new Promise((r) => setTimeout(r, 5000))]);
       server.off('thread/closed', on);
     }
@@ -250,10 +250,13 @@ class CodexSession {
       this.id = own; server.off('thread/tokenUsage/updated', this.count).on('thread/tokenUsage/updated', this.count);
     }
     if (cb.cancelled?.()) return { text: '', interrupted: true };
-    const files = new Map(); // what a change is about: the question itself names no file
+    const files = new Map(), removed = new Map(); // what a change is about: the question itself names no file
     server.onRequest.set(this.id, async (method, p) => {
-      if (method === 'item/commandExecution/requestApproval') return { decision: (await onApproval({ kind: 'command', detail: p.command || p.reason || '' })) ? 'accept' : 'decline' };
-      if (method === 'item/fileChange/requestApproval') return { decision: (await onApproval({ kind: 'edit', detail: pathOf([p.grantRoot, ...(files.get(p.itemId) || [])].filter(Boolean), this.cwd), unsure: !files.get(p.itemId)?.length })) ? 'accept' : 'decline' };
+      if (method === 'item/commandExecution/requestApproval') return { decision: (await onApproval({ kind: 'command', detail: p.command || p.reason || '', at: p.cwd && risky({ kind: 'read', detail: p.cwd }, this.cwd) ? p.cwd : '' })) ? 'accept' : 'decline' };
+      if (method !== 'item/fileChange/requestApproval') return;
+      // All that they must know of: what is deleted, and what lies outside the project.
+      const all = [p.grantRoot, ...(files.get(p.itemId) || [])].filter(Boolean), gone = removed.get(p.itemId) || [], out = all.filter((x) => risky({ kind: 'edit', detail: x }, this.cwd));
+      return { decision: (await onApproval({ kind: 'edit', detail: gone.length ? [...new Set([...gone, ...out])].join('\n') : pathOf(all, this.cwd), unsure: !files.get(p.itemId)?.length, removes: gone.length > 0 })) ? 'accept' : 'decline' };
     });
     try {
       return await this.#turn({
@@ -262,7 +265,7 @@ class CodexSession {
         ...(this.was.sandboxPolicy?.type === 'readOnly' || !this.was.sandboxPolicy
           ? { approvalPolicy: 'on-request', sandboxPolicy: { type: 'workspaceWrite', writableRoots: [this.cwd], networkAccess: false, excludeTmpdirEnvVar: false, excludeSlashTmp: false } }
           : { approvalPolicy: this.was.approvalPolicy, sandboxPolicy: this.was.sandboxPolicy }),
-      }, { ...cb, onActivity: (a) => { if (a.changes) files.set(a.id, a.changes.flatMap((c) => [c.path, c.kind?.move_path]).filter(Boolean)); cb.onActivity?.(a); } });
+      }, { ...cb, onActivity: (a) => { if (a.changes) { files.set(a.id, a.changes.flatMap((c) => [c.path, c.kind?.move_path]).filter(Boolean)); removed.set(a.id, a.changes.filter((c) => c.kind?.type === 'delete').map((c) => c.path)); } cb.onActivity?.(a); } });
     } finally {
       server.onRequest.delete(this.id);
       // Whatever they say after this goes to the copy again, which still may change nothing.

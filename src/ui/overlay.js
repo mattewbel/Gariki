@@ -2,7 +2,7 @@
 const face = (win, ink, marks) => ({ win, ink, g: ink.getContext('2d'), marks }), main = face(window, $('#ink'), $('#marks')), pads = new Map();
 let base = '', marks = [];
 const faces = () => [[base, main], ...pads];
-let color = PEN.blue, line = WIDTH.m, tool = 'pointer', shape = 'pen', held = false, strokes = [], drawing = null, busy = false, state = 'connecting', aloud = true, caps = true, wantMic = true, soundless = false, unheard = false, muted = false, sharing = true, turns = false, unsent = [], warned = false, costKnown = true, agentLine = false, S, list = [], log = [], one = null, permit = null, used = null;
+let color = PEN.blue, line = WIDTH.m, tool = 'pointer', shape = 'pen', held = false, strokes = [], drawing = null, busy = false, state = 'connecting', aloud = true, caps = true, wantMic = true, soundless = false, unheard = false, muted = false, sharing = true, turns = false, unsent = [], warned = false, costKnown = true, bothKnown = true, agentLine = false, S, list = [], log = [], one = null, permit = null, used = null;
 
 /* ---------- pen ---------- */
 function trace(c, s, k = 1) {
@@ -55,7 +55,7 @@ function wire(f, id) {
     closePops();
     if (tool === 'pointer' || e.button !== 0) return;
     strokes = strokes.filter((s) => !s.sent); setMarks([]);
-    ink.setPointerCapture(e.pointerId); drawing = { tool, entry: one, on: id(), pts: [[e.clientX, e.clientY]] };
+    ink.setPointerCapture(e.pointerId); drawing = { tool, entry: one, part, on: id(), pts: [[e.clientX, e.clientY]] };
   };
   ink.onpointermove = (e) => { if (!drawing) return; for (const c of e.getCoalescedEvents?.() || [e]) drawing.pts.push([c.clientX, c.clientY]); redraw(); };
   ink.onpointerup = lift;
@@ -70,7 +70,7 @@ function lift() {
   redraw();
 }
 // Which screens are shown now. What stood on one that is gone goes, and so do the marks where a window moved.
-function setScreens({ base: b, others, moved }) {
+function setScreens({ base: b, others, moved, gone = [] }) {
   base = b;
   for (const [id, f] of pads) if (!others.includes(id) || f.win.closed) pads.delete(id);
   for (const id of others) {
@@ -82,7 +82,7 @@ function setScreens({ base: b, others, moved }) {
   }
   const on = [base, ...others]; if (drawing && !on.includes(drawing.on)) drawing = null;
   if (strokes.some((s) => !on.includes(s.on))) drop(strokes.filter((s) => on.includes(s.on))); else redraw();
-  setMarks(marks.filter((k) => on.includes(k.on) && !moved.includes(k.on)));
+  setMarks(marks.filter((k) => on.includes(k.on) && !moved.includes(k.on) && !gone.includes(k.of) && !(gone.length && k.moved))); // one they moved may stand on what is gone
 }
 // The picture under a mark that was taken back must not be sent either.
 let dropped = Promise.resolve();
@@ -155,12 +155,12 @@ function markOf(k, i, { win }) {
     if (c === 'sw') { k.x = clamp(was.x + dx, 0, right - SMALL); k.w = right - k.x; } else k.w = clamp(was.w + dx, SMALL, win.innerWidth - was.x);
     if (c === 'ne') { k.y = clamp(was.y + dy, 0, bottom - SMALL); k.h = bottom - k.y; } else k.h = clamp(was.h + dy, SMALL, win.innerHeight - was.y);
   });
-  if (many) number.onclick = () => { if (!number.moved) typed(L.pickMark(k.n)); };
+  if (many) number.onclick = () => { if (!number.moved) picked(L.pickMark(k.n)); };
   e.style.setProperty('--n', i); put();
   return e;
 }
 function setMarks(m) { if (drag?.was) drag = null; marks = m; for (const [id, f] of faces()) f.marks.replaceChildren(...m.map((k, i) => k.on === id && markOf(k, i, f)).filter(Boolean)); }
-pt.on('marks', setMarks);
+pt.on('marks', (m) => setMarks(m.length ? m : marks.filter((k) => k.moved && !k.told))); // frames they moved for their next words stay until then
 let shown = new Map();
 const bubble = (e) => el('p', { className: e.who, textContent: e.text });
 function drawList(now) {
@@ -239,34 +239,42 @@ pt.on('busy', (b, what) => { if (!busy || busy === 'wake' || b === 'tidy') since
 setInterval(() => { if (busy) drawState(); }, 1000);
 
 /* ---------- talking ---------- */
-const here = () => ({ to: permit?.id || 0, entry: one });
+const here = (spoken) => ({ to: permit?.id || 0, entry: one, part, dark: !sharing || (!!spoken && Date.now() < dim) }); // dark: no picture goes with what they say now, even if they share again before it is sent
+let part = 0; // goes up when they share again, so that a mark finds the words of its time
+let dim = 0; // until then spoken words count as dark: they were in the middle of them when they pressed "share", or began them before
+const taken = () => { const at = saidTo ?? here(true); saidTo = null; if (voice.pending !== Infinity) dim = 0; return at; }; // Infinity: they are already saying the next words
 let saidTo = null; // the permission card and the entry that were open when the user began to speak
-// `about`: tells which marks belong to these words, when words about several entries go out one after the other.
+// `about`: tells which marks belong to these words, when words about several entries go out one after the other. `alone`: none of them, they wait for the next words.
 let asking = Promise.resolve(); // the last words on their way to the main program
 const ask = (...a) => (asking = handOn(...a));
-async function handOn(id, text, { typed, at = (typed ? null : saidTo) ?? here(), entry = at.entry, to = at.to, about, more, rough } = {}) {
-  if (!typed) saidTo = null; rest = ''; clearTimeout(voice.again); // the answer before this one is not wanted twice
+async function handOn(id, text, { alone, typed, at = typed ? here() : taken(), entry = at.entry, to = at.to, dark = at.dark, about, more, rough } = {}) {
+  rest = ''; clearTimeout(voice.again); // the answer before this one is not wanted twice
   agentLine = looks = false; sight = ''; heard(text);
   lift();
   for (let d; d !== dropped;) await Promise.all([(d = dropped), ...strokes.map((s) => s.ready)]); // the view under the last stroke must be ready
+  if (alone) about = () => false;
+  else if (dark) { about = (s) => s.view == null; for (const s of strokes) if (s.view != null && s.entry === entry) s.left = true; } // a mark that has a picture waits for words that may have one,
+  else if (!about && strokes.some((s) => s.left && s.entry !== entry)) about = (s) => !s.left || s.entry === entry; // about the same entry
   const mine = about ? strokes.filter(about) : strokes;
   for (const s of mine) s.asked = true;
-  const moved = marks.filter((k) => k.moved); for (const k of moved) k.told = true;
+  const moves = marks.filter((k) => k.moved), moved = (alone || dark) && moves.length ? null : moves; for (const k of moved || []) k.told = true;
   if (aloud && !voice.on && !soundless && !warned) connect(); // the answer will be spoken
-  return pt.call('say', id, text, entry, to, !!typed, about && mine.filter((s) => !s.sent && s.view != null).map((s) => s.view), more, rough, moved.map(({ n, x, y, w, h, on }) => ({ n, x, y, w, h, on })));
+  return pt.call('say', id, text, entry, to, !!typed, about && mine.filter((s) => !s.sent && s.view != null).map((s) => s.view), more, rough, moved?.map(({ n, x, y, w, h, on }) => ({ n, x, y, w, h, on })), dark);
 }
 // In turns, what the user says is kept, with the entry it is about, until they say that it is the AI's turn. Only the answer to a permission card goes at once.
 function said(id, text, rough) {
   if (!turns) return ask(id, text, { rough });
-  const u = { text, rough, ...(saidTo ?? here()) }; saidTo = null; // a card that opens later was not what they meant
+  const u = { text, rough, ...taken() }; // a card that opens later was not what they meant
   unsent.push(u); caption('#ai', ''); caption('#me', textOf(unsent)); drawTurn();
   if (permit) pt.call('short', text).then((yes) => { if (yes && unsent.includes(u)) { unsent = unsent.filter((x) => x !== u); drawTurn(); ask(id, text, { at: u, rough }); } });
 }
 const textOf = (l) => l.map((u) => u.text).join(' ');
 async function sendAll(typed) {
   const all = unsent; unsent = []; drawTurn();
-  const entries = [...new Set(all.map((u) => u.entry))].sort((a, b) => !a - !b); // general words last: "start now" must not come before "but not that one"
-  for (const entry of entries) await ask(null, textOf(all.filter((u) => u.entry === entry)), { typed, entry, to: all.find((u) => u.entry === entry).to, rough: all.some((u) => u.rough === true) || (all.some((u) => u.rough) && 'late'), more: entry !== entries.at(-1), about: entries.length > 1 ? (s) => (entries.includes(s.entry) ? s.entry : all[0].entry) === entry : undefined });
+  const groups = []; for (const u of all) { const g = groups.findLast(([v]) => v.entry === u.entry); if (g?.[0].dark === u.dark) g.push(u); else groups.push([u]); }
+  groups.sort(([a], [b]) => !a.entry - !b.entry); // general words last: "start now" must not come before "but not that one"
+  const seen = groups.filter(([u]) => !u.dark), first = all.find((u) => !u.dark); // only words said while they shared get marks
+  for (const g of groups) await ask(null, textOf(g), { typed, at: g[0], rough: all.some((u) => u.rough === true) || (all.some((u) => u.rough) && 'late'), more: g !== groups.at(-1), about: !g[0].dark && groups.length > 1 ? (s) => (seen.find(([u]) => u.entry === s.entry && u.part === s.part) || seen.findLast(([u]) => u.entry === s.entry) || (!s.left && !groups.some(([u]) => u.entry === s.entry) && seen.find(([u]) => u === first))) === g : undefined });
 }
 async function sendTurn() {
   if (!turns || $('#sendTurn').disabled) return;
@@ -278,9 +286,9 @@ const voice = new Voice({
   onLevel: (v) => drawBars($('#level').children, v),
   onState: (s, m, unread) => { if (s === 'down') { rest = [unread || rest, next?.text].filter(Boolean).join(' '); next = null; return again(m) || down(m); } state = s; if (s === 'idle') wantMic = false; if (s === 'listening') { lived = true; offer = null; drawOffer(); if ($('#ai span').textContent === L.relink) caption('#ai', before); } drawState(); if (s === 'idle') caption('#ai', L.idle(S.quiet)); },
   onHeard: (t) => { heard(textOf([...unsent, { text: t }])); },
-  onPoint: () => { saidTo ??= here(); pt.call('point'); },
+  onPoint: () => { if (!sharing) dim = Infinity; saidTo ??= here(true); saidTo.dark ||= !sharing; pt.call('point'); },
   // The caption shows the agent's own words; the voice model's words only when it speaks by itself.
-  onSaid: (t) => { if (t == null) { agentLine = false; if (!voice.heard.trim()) saidTo = null; } else if (!agentLine && !busy) caption('#ai', t); },
+  onSaid: (t) => { if (t == null) { agentLine = false; if (!voice.heard.trim()) { saidTo = null; if (!voice.pending) dim = 0; } } else if (!agentLine && !busy) caption('#ai', t); },
   onAsk: (id, text, rough) => { const at = saidTo; said(id, text, rough); if (voice.pending) saidTo = at; }, // the next words were begun before these were understood
   onEcho: () => caption('#me', L.echo, true),
   onWeak: () => caption('#me', L.weak, true),
@@ -303,14 +311,14 @@ function drawState() {
   drawTurn(); drawCap();
 }
 // Brings the voice in line with the microphone button and the sound button. Neither: no call, and nothing is used.
-// One change at a time: two at once would open the microphone twice.
-let turn = Promise.resolve();
+// One change at a time: two at once would open the microphone twice. roomAsked: the start screen looked at the limit, as it does for a voice.
+let roomAsked = false, turn = Promise.resolve();
 const connect = () => (turn = turn.then(adjust));
 async function adjust() {
   try {
     if (!wantMic && !aloud) voice.close(); else if (voice.on) await voice.listen(wantMic); else {
       // A later call must not go on with credits they bought, unless they said so.
-      const r = (lived || back) && !credits && S.voiceMode === 'subscription' ? await pt.call('room').catch(() => null) : null;
+      const r = (lived || back || !roomAsked) && !credits && S.voiceMode === 'subscription' ? await pt.call('room').catch(() => null) : null;
       if ((!wantMic && !aloud) || $('#end').disabled) return;
       if (r?.out) return down('');
       await voice.open(S.voiceMode, wantMic);
@@ -347,13 +355,13 @@ function down(m) {
   state = 'down'; rest = ''; hadMic = wantMic; wantMic = false; drawState(); caption('#ai', `${L.down} ${unread}`.trim(), true);
   if (S.voiceMode !== 'pc') { soundless = true; noVoice(m, true); }
 }
-// The limit may run low while they talk. The start screen told them if it was low before.
-let toldLow = null;
+// The limit may run low while they talk, or was low before they went on with one press.
+let toldLow = false;
 async function lookRoom() {
   if (toldLow || !(agent === 'codex' || (voice.on && S.voiceMode === 'subscription'))) return;
   const r = await pt.call('room').catch(() => null); if (!r) return;
   const low = r.left <= 10;
-  if (low && toldLow === false && !r.out) caption('#me', L.low(r.left) + backAt(r), true);
+  if (low && !r.out) caption('#me', L.low(r.left) + backAt(r), true);
   toldLow = low;
 }
 setTimeout(lookRoom, 5000); setInterval(lookRoom, 300000);
@@ -394,7 +402,8 @@ $('#offerGo').onclick = async () => {
 };
 pt.on('offline', (p) => { if (offer?.state !== 'busy') return; if (p == null) offer.state = 'get'; else offer.percent = p; drawOffer(); });
 // The start screen told them what the voice costs and who gets it only if a voice was on there. Else the first press says so, and the second one starts it.
-function mayCost() { if (costKnown) return true; costKnown = true; caption('#ai', `${S.voiceMode === 'api' ? `${L.apiPay}. ` : ''}${L.noticeVoice} ${L.pressAgain}`, true); return false; }
+// `ai`: will the answers be spoken. bothKnown: they also know that then the answers go there, if they do.
+function mayCost(ai = aloud) { const both = ai && (S.voiceMode === 'api' || (S.voiceMode === 'subscription' && S.mouth !== 'pc')); if (costKnown && (!both || bothKnown)) return true; costKnown = true; bothKnown ||= both; caption('#ai', `${S.voiceMode === 'api' ? `${L.apiPay}. ` : ''}${L.noticeVoice(both)} ${L.pressAgain}`, true); return false; }
 function toggleMic() {
   if (!wantMic && !mayCost()) return;
   if (!wantMic) { warned = false; credits ||= asked; } // they go on after all; the screen stays off until they share it again
@@ -442,8 +451,12 @@ function closePops() { for (const p of document.querySelectorAll('.pop')) p.hidd
 function pop(button, box, fill) { button.onclick = () => { const open = box.hidden; closePops(); box.hidden = !open; $('#tip').classList.remove('show'); if (open) { fill?.(); beside(box, button, 9); } }; }
 pop($('#shapeMore'), $('#shapes')); pop($('#more'), $('#menu'));
 $('#undo').onclick = undo; $('#clear').onclick = clearAll; $('#mic').onclick = toggleMic;
-$('#aloud').onclick = () => { closePops(); if (!aloud && !mayCost()) return; pickAnswer(aloud ? 'chat' : 'voice', true); }; $('#capt').onclick = () => pickAnswer('voice', !caps);
-function setShare(on) { sharing = on; drawState(); if (on) startFilm(); else stopFilm(); }
+$('#aloud').onclick = () => { closePops(); if (!aloud && !mayCost(true)) return; pickAnswer(aloud ? 'chat' : 'voice', true); }; $('#capt').onclick = () => pickAnswer('voice', !caps);
+function setShare(on) {
+  if (on !== sharing && voice.live && (saidTo || voice.pending || voice.heard.trim() || (voice.mode !== 'pc' && Date.now() - voice.loud < 1500))) { dim = voice.pending ? Infinity : Date.now() + 3000; if (saidTo) saidTo.dark = true; }
+  if (on && !sharing) part++;
+  sharing = on; drawState(); if (on) startFilm(); else stopFilm();
+}
 let tries = 0; // a lock of the PC takes back what was still on its way
 $('#share').onclick = () => { const on = !sharing, mine = ++tries; if (!on) setShare(false); pt.call('share', on, Date.now()).then(() => on && mine === tries && setShare(true)); }; // on: only when the main program lets the film begin
 // Another screen or window, or several at once, while the talk goes on.
@@ -453,7 +466,7 @@ pop($('#screens'), $('#shown'), async () => {
   const seen = await pt.call('targets').catch(() => []);
   if (!$('#shown').hidden) drawShown(seen);
 });
-function drawMany(seen) { $('#howMany').replaceChildren(...howMany(many, (v) => { many = v; if (!v && targets.length > 1) pick([targets[0]], seen); showing.then(() => drawShown(seen)); })); }
+function drawMany(seen) { $('#howMany').replaceChildren(...howMany(many, (v) => { many = v; $('#manyAsk').hidden = true; $('#shownList').inert = false; showing.then(() => { if (!many && targets.length > 1) pick([targets[0]], seen); return showing; }).then(() => drawShown(seen)); })); }
 function drawShown(seen = []) { drawMany(seen); const top = $('#shownList').scrollTop; $('#shownList').replaceChildren(...tiles(seen, targets, many, (next) => pick(next, seen))); $('#shownList').scrollTop = top; beside($('#shown'), $('#screens'), 9); }
 function pick(next, seen) {
   if (next.length < 2 || S.manySeen) return setShown(next, seen);
@@ -479,15 +492,17 @@ $('#oneForm').onsubmit = (e) => { e.preventDefault(); const i = $('#oneForm inpu
 for (const i of document.querySelectorAll('input')) i.onfocus = () => pt.call('focus');
 $('#type').onclick = () => { closePops(); if (one) return $('#oneForm input').focus(); $('#typing').hidden = !$('#typing').hidden; if (!$('#typing').hidden) { pt.call('focus'); $('#text').focus(); } };
 $('#typing').onsubmit = (e) => { e.preventDefault(); const t = $('#text').value.trim(); if (t) typed(t); $('#text').value = ''; };
-$('#later').onclick = () => typed(L.laterSay);
+$('#later').onclick = () => ask(null, L.laterSay, { typed: true, alone: true }); // what they are still saying waits
+const picked = (text) => { if (!unsent.length) return typed(text); unsent.push({ text, ...here() }); caption('#me', textOf(unsent)); drawTurn(); }; // part of what they are still saying: only they end their turn
 function typed(text) { const alone = !unsent.length; unsent.push({ text, ...here() }); sendAll(alone); }
+let torn = false; // words were lost when they ended, also if they ended once more after that
 $('#end').onclick = async () => {
   $('#end').disabled = true; noRelink(); stopFilm(); wantMic = false; pt.call('shut'); // from this press on no new picture
   const settled = voice.settled(true); drawState(); // the microphone is off from here on
-  const cut = await settled; await asking;
+  torn = await settled || torn; await asking;
   for (let i = 0; i < 40 && (!i || busy === 'look'); i++) await new Promise((r) => setTimeout(r, 80)); // this window draws their marks into the picture, so it stays until that is done
   voice.close(); $('#end').disabled = false;
-  if (!unsent.length || warned) return pt.call('finish', cut);
+  if (!unsent.length || warned) return pt.call('finish', torn);
   // Only their words wait. Nothing new of the screen goes with them, and no voice starts again.
   warned = true; setShare(false); caption('#ai', L.unsent, true);
 }; $('#sendTurn').onclick = sendTurn; $('#foldBar').onclick = () => fold(true);
@@ -557,7 +572,7 @@ addEventListener('resize', () => { if (at) { home(); narrow(); } });
 // A button whose words change keeps the width of its longest ones.
 function steady(button, span, texts) { const was = span.textContent, c = button.className; let w = 0; for (const [cls, t] of texts) { button.className = `wide ${cls}`; span.textContent = t; w = Math.max(w, button.offsetWidth); } button.style.width = `${w}px`; span.textContent = was; button.className = c; }
 
-pt.call('overlay').then((o) => { S = o.settings; log = o.log; useLang(S.lang); for (const b of document.querySelectorAll('#bar button')) b.removeAttribute('title'); setAnswer(S.ai, S.captions); muted = o.muted; wantMic = S.me === 'voice' && !muted; costKnown = S.voiceMode === 'pc' || S.me === 'voice' || S.ai === 'voice'; drawList(o.list); tab(false); drawTalk(); drawUse(o.usage); film = o.film; agent = o.agent; if (o.busy) { busy = o.busy; since = Date.now(); } setShare(o.sharing); soundless = o.quiet; credits = o.credits; back = o.back; targets = o.targets; wire(main, () => base); setScreens({ ...o.screens, moved: [] }); $('#typing').hidden = !S.typing && S.me === 'voice' && !o.quiet; $('#cap').dataset.size = S.capSize; color = penOf(S.penColor); line = WIDTH[S.penWidth] || WIDTH.m; $('#use').hidden = !S.showUse;
+pt.call('overlay').then((o) => { S = o.settings; log = o.log; useLang(S.lang); for (const b of document.querySelectorAll('#bar button')) b.removeAttribute('title'); setAnswer(S.ai, S.captions); muted = o.muted; wantMic = S.me === 'voice' && !muted; roomAsked = (S.me === 'voice' || S.ai === 'voice') && !o.quiet; bothKnown = S.ai === 'voice'; costKnown = S.voiceMode === 'pc' || S.me === 'voice' || S.ai === 'voice'; drawList(o.list); tab(false); drawTalk(); drawUse(o.usage); film = o.film; agent = o.agent; if (o.busy) { busy = o.busy; since = Date.now(); } setShare(o.sharing); soundless = o.quiet; credits = o.credits; back = o.back; targets = o.targets; wire(main, () => base); setScreens({ ...o.screens, moved: [] }); $('#typing').hidden = !S.typing && S.me === 'voice' && !o.quiet; $('#cap').dataset.size = S.capSize; color = penOf(S.penColor); line = WIDTH[S.penWidth] || WIDTH.m; $('#use').hidden = !S.showUse;
   for (const [b, k] of [['#draw', 'keyPen'], ['#mic', 'keyMic'], ['#undo', 'keyUndo'], ['#clear', 'keyClear'], ['#foldBar', 'keyFold']]) $(b).dataset.key = keyLabel(S[k]);
   turns = S.talk === 'turn'; $('#sendTurn').title = keyLabel(S.keySend); upright = S.bar === 'v'; document.body.classList.toggle('upright', upright);
   setTool(S.penTool); setTool('pointer'); caption('#ai', o.taken.length ? L.takenKeys(o.taken.map(keyLabel).join(', ')) : S.me !== 'voice' || o.quiet ? L.helloChat(keyLabel(S.hold)) : muted ? L.helloMuted : turns ? L.helloTurn(keyLabel(S.keySend)) : L.hello(keyLabel(S.hold)));

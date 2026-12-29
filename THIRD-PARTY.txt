@@ -3,7 +3,8 @@ and at https://github.com/mattewbel/Gariki/blob/main/LICENSE
 
 Gariki includes the following open source work. Each part keeps its own license.
 
-Electron and Chromium: see LICENSE.electron.txt and LICENSES.chromium.html in the installation folder.
+Electron and Chromium: see LICENSE.electron.txt and LICENSES.chromium.html in the installation folder
+(on a Mac in Contents/Resources of the app).
 
 
 ===== Pretendard =====

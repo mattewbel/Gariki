@@ -125,7 +125,7 @@ test('in the window of one entry only that entry can change', async () => {
   t.f.say(null, '더 크게', '1'); await t.f.running;
   assert.deepEqual(t.f.list, [{ id: '1', text: 'A!', status: 'agreed', shot: 'a.png' }, { id: '2', text: 'B', status: 'agreed' }]);
   const sent = []; t.f.agent.handOver = async (q) => { sent.push(q.images); return {}; };
-  t.f.sharing = true; await t.f.handOver(['1']); t.f.sharing = false; await t.f.handOver(['1']); assert.deepEqual(sent, [['a.png'], []], 'no picture goes out while sharing is off');
+  t.f.sharing = true; t.f.from.set('a.png', { target: t.f.targets[0], marks: true }); await t.f.handOver(['1']); t.f.sharing = false; await t.f.handOver(['1']); assert.deepEqual(sent, [['a.png'], []], 'no picture goes out while sharing is off');
   assert.deepEqual(t.f.log.map((e) => [e.who, e.item]), [['me', '1'], ['ai', '1']]);
 });
 test('a postponed entry the user ticks is worked on, a cancelled one never', async () => {
@@ -206,7 +206,7 @@ test('Orca: finds the open chat of a session, sends once, and says so when it ca
 });
 test('a list for Orca goes there with the places of its pictures, and the talk can go on when Orca refuses', async () => {
   const t = talk(); t.f.list = [{ id: '1', text: 'Bigger title', status: 'agreed', shot: 'a.png' }, { id: '2', text: 'Not this', status: 'held' }];
-  let closed = 0; t.f.agent.close = async () => { closed++; }; t.f.agent.handOver = async () => assert.fail('the Codex app must not get it too'); t.f.sharing = true;
+  let closed = 0; t.f.agent.close = async () => { closed++; }; t.f.agent.handOver = async () => assert.fail('the Codex app must not get it too'); t.f.sharing = true; t.f.from.set('a.png', { target: t.f.targets[0], marks: true });
   const sent = [], r = await t.f.handOver(['1'], null, async (x) => { sent.push(x); return 'waiting'; });
   assert.equal(r.handed, 'waiting'); assert.deepEqual(r.files, ['a.png']); assert.equal(sent.length, 1); assert.match(sent[0], /a\.png[^]*1\. Bigger title/); assert.doesNotMatch(sent[0], /Not this/);
   await assert.rejects(t.f.handOver(['1'], null, async () => { throw new Error('no'); })); assert.equal(closed, 0);

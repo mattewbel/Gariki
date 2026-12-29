@@ -32,7 +32,7 @@ Instead of typing “In the field that shows the invite code, add a copy button 
 ## Features
 
 - **Your own session** does the talking and the work. It already knows your project.
-- **Pen and mouse** show the spot. Hold Ctrl to draw only while you hold it.
+- **Pen and mouse** show the spot. Hold Ctrl (Option on a Mac) to draw only while you hold it.
 - **Voice or text**, set separately for you and for the AI.
 - **The change list** collects what to do. Fix a misheard word right there before you approve.
 - **End feedback** turns off the microphone, the voice and screen sharing.
@@ -53,7 +53,7 @@ Select a screenshot to enlarge it.
 | AI | Sessions you can talk to | Where the approved list goes |
 |---|---|---|
 | Codex | Sessions of the Codex app and CLI | Straight into the original chat. |
-| Claude Code | Claude Code sessions | The list is copied and the session opens. Paste it with Ctrl+V. |
+| Claude Code | Claude Code sessions | The list is copied and the session opens. Paste it with Ctrl+V (Cmd+V on a Mac). |
 | Antigravity | `agy` sessions and chats of the app. `agy` has to be installed. | `agy` sessions work inside Gariki. For a chat of the app the list is copied, so paste it into that chat. |
 | [Orca](https://github.com/stablyai/orca) | Chats of the AIs above, opened in Orca | Straight into that chat. |
 
@@ -67,9 +67,9 @@ Gariki is free, also for work, and has no server of its own. The AI’s answers 
 |---|---|---|
 | ChatGPT plan | Uses your Codex allowance. | Your voice goes to OpenAI. The voice of this PC reads the answers. |
 | Free, on this PC | None. About 1 GB for listening is downloaded once. | Your voice stays on the PC. |
-| Your OpenAI API key | OpenAI bills what you use. | The same as with the ChatGPT plan. |
+| Your OpenAI API key | OpenAI bills what you use. | Your voice and the AI’s answers go to OpenAI. |
 
-If you let the ChatGPT voice read the answers, they go to OpenAI too. If an AI is signed in with an API key, so that answers may cost money, Gariki asks before it starts.
+If you let the ChatGPT voice read the answers, they go to OpenAI too. If an AI is signed in with an API key, so that answers may cost money, Gariki asks before it starts. Antigravity does not say how it is signed in, so there it cannot ask.
 
 ## Mac beta
 
@@ -84,10 +84,10 @@ It is made on a Windows PC and **has not been started on a real Mac yet.** If yo
 ## FAQ
 
 **Can files change before I approve?**<br>
-While you talk, Gariki runs the AI read-only or in plan mode and hands over only what you approved. Take care with external tools (MCP) you connected to Antigravity: those are held back by instructions, not blocked.
+While you talk, the AI is kept from changing files, and only what you approved is handed over. If a session is nearly full and you choose to compact it, your files stay as they are, but the earlier part of that session is summed up before any approval. Take care with external tools (MCP) you connected to Antigravity: those are held back by instructions, not blocked.
 
 **What if my ChatGPT voice allowance runs out?**<br>
-Gariki tells you why and shows a button to go on with the free voice. If its files are missing, you can download them right there.
+Gariki tells you why and shows a button to go on with the free voice. If its files are missing, you can download them right there. If you were talking to Codex, its answers use the same allowance, so you can look at the list made so far.
 
 **Where are my conversations kept?**<br>
 Only on this PC, as text, the last 100. You can turn that off in Settings.
@@ -99,7 +99,7 @@ Use **Windows Settings → Apps → Gariki → Uninstall**. Gariki’s settings,
 
 [Report a problem or ask a question](../../issues)
 
-GitHub issues are public. **Settings → General → Copy details for a problem report** copies versions and error messages. What you said and your screen are not in it, but read it once before you post.
+GitHub issues are public. **Settings → General → Copy details for a problem report** copies versions and error messages. What you said and your screen are not added, but an error message may quote a part of them, so read it before you post.
 
 ## License
 
