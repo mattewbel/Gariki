@@ -3,7 +3,7 @@
 
 <p align="center"><b>English</b> · <a href="README.ko.md">한국어</a></p>
 
-**Point at your screen, say what to change, and the coding AI you already use does it.** No file is changed before you approve the list.
+**Point at your screen, say what to change, and the coding AI you already use does it.** Gariki is a free Windows app for Codex, Claude Code and Antigravity. Circle a spot and explain by voice or text; the AI asks back when something is unclear, and no file is changed before you approve the list.
 
 **[Download 1.0.0 for Windows](../../releases/latest/download/Gariki-Setup-1.0.0.exe)** · [Latest release](../../releases/latest)<br>
 [Mac beta](#mac-beta) · [User manual](docs/manual.md)

@@ -1,9 +1,9 @@
 <p align="center"><img src="docs/screenshots/icon.png" width="80" alt=""></p>
-<h1 align="center">Gariki</h1>
+<h1 align="center">Gariki (가리키)</h1>
 
 <p align="center"><a href="README.md">English</a> · <b>한국어</b></p>
 
-**화면을 짚고 말하면, 쓰던 코딩 AI가 고쳐요.** 고칠 목록을 승인하기 전에는 파일을 바꾸지 않아요.
+**화면을 짚고 말하면, 쓰던 코딩 AI가 고쳐요.** 가리키는 Codex(코덱스), Claude Code(클로드 코드), Antigravity(안티그래비티)와 함께 쓰는 무료 윈도우 앱이에요. 화면에 동그라미를 그리고 음성이나 글로 설명하면 AI가 헷갈리는 곳을 되묻고, 고칠 목록을 승인하기 전에는 파일을 바꾸지 않아요.
 
 **[1.0.0 Windows 다운로드](../../releases/latest/download/Gariki-Setup-1.0.0.exe)** · [최신 릴리스](../../releases/latest)<br>
 [맥 시험판](#맥-시험판) · [사용 설명서](docs/manual.ko.md)
