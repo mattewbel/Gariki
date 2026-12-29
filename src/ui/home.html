@@ -1,0 +1,138 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Gariki</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self' data: blob: mediastream:; connect-src 'self'">
+<link rel="stylesheet" href="base.css"><link rel="stylesheet" href="home.css"></head><body>
+<header><img src="assets/logo.svg" alt="" width="32" height="32"><h1>Gariki</h1><button class="bare icon" id="history" data-tip="past"><i class="ic" style="--i:url(assets/history.svg)"></i></button><button class="bare icon" id="gear" data-tip="settings"><i class="ic" style="--i:url(assets/settings.svg)"></i></button></header>
+
+<div id="update" role="status" hidden><p></p><button id="updateGo" data-t="updateGo"></button></div>
+<div id="getting" role="status" hidden><div><p></p><small></small></div><progress max="100"></progress><button id="gettingGo"></button><button class="bare icon" id="gettingShut" data-tip="close"><i class="ic" style="--i:url(assets/x.svg)"></i></button></div>
+<main id="ready" hidden>
+  <div class="head"><div><h2 class="big" data-t="readyTitle"></h2><p class="with" data-t="readySub"></p></div><select class="langs" data-tl="lang"></select></div>
+  <div class="scroll" id="checks"></div>
+  <footer><button class="bare" id="recheck" data-t="recheck"></button><span class="gap"></span><button id="readyChat" data-t="readyChat"></button><button class="main" id="readyGo" data-t="readyGo"></button></footer>
+</main>
+
+<main id="tips" hidden>
+  <div class="head col"><h2 class="big" data-t="tipsTitle"></h2><p class="with" data-t="tipsSub"></p></div>
+  <ul class="scroll" id="tipList"></ul>
+  <footer><button class="bare" id="tipsBack" data-t="back"></button><span class="gap"></span><button class="main" id="tipsGo" data-t="guideNext"></button></footer>
+</main>
+<main id="try" hidden>
+  <div class="head"><div><h2 class="big" data-t="tryTitle"></h2><p class="with" data-t="trySub"></p></div><button class="bare" id="trySkip" data-t="guideSkip"></button></div>
+  <div id="stage"><div id="shopWin"><div id="shop"></div><div id="shopBuy"><span id="shopCart"></span><span id="shopOrder"></span></div><div id="tryMark" hidden><b>1</b></div></div><svg aria-hidden="true"><polyline/></svg>
+    <aside id="tryPanel" hidden></aside><p id="tryCap" hidden><i></i><span></span></p><div id="tryDock"><div id="tryMenu" hidden></div><div id="tryBar" role="toolbar" data-tl="tryOpen"></div></div></div>
+  <footer><div id="tryBox"><p id="tryText" role="status"></p><span id="trySteps" aria-hidden="true"></span><div id="tryDo"></div></div></footer>
+</main>
+
+<main id="past" hidden>
+  <div class="head"><button class="bare icon" id="pastBack" data-tip="back"><i class="ic" style="--i:url(assets/arrow-left.svg)"></i></button><div><h2 class="big" data-t="past"></h2><p class="with" id="pastKept"></p></div><button class="bare" id="pastWipe" data-t="pastWipe"></button></div>
+  <div class="scroll" id="pastList"></div>
+</main>
+<main id="record" hidden>
+  <div class="head"><button class="bare icon" id="recordBack" data-tip="back"><i class="ic" style="--i:url(assets/arrow-left.svg)"></i></button><div><h2 class="big"></h2><p class="with"></p></div></div>
+  <div class="scroll" id="recordBody"></div>
+  <footer><button class="bare" id="recordDel" data-t="recordDel"></button><span class="gap"></span><button class="main" id="recordGo" data-t="recordGo"></button></footer>
+</main>
+
+<main id="pick" hidden>
+  <section id="recent" hidden><h3 data-t="recent"></h3><div id="recentBox"><img alt=""><div><b></b><small></small><small></small><p id="recentCost"></p></div><button id="resume"></button></div></section>
+  <div class="top"><h2 class="big" data-t="who"></h2><button class="bare icon" id="refresh" data-tip="refresh"><i class="ic" style="--i:url(assets/refresh.svg)"></i></button><button id="fresh" data-t="fresh"></button></div>
+  <div class="tools"><input id="find" type="search" data-ph="find"><div id="agents" class="seg" role="radiogroup"></div></div>
+  <div id="sessions" class="scroll"></div>
+</main>
+
+<main id="view" hidden>
+  <div class="head"><button class="bare icon" id="viewBack" data-tip="back"><i class="ic" style="--i:url(assets/arrow-left.svg)"></i></button><div><h2 class="big" data-t="what"></h2><p class="with"></p></div><button class="bare icon" id="again2" data-tip="refresh"><i class="ic" style="--i:url(assets/refresh.svg)"></i></button></div>
+  <div class="tools"><div class="seg" id="howMany" role="radiogroup" data-tl="what"></div></div>
+  <div id="targets" class="scroll" role="group" data-tl="what"></div>
+  <div id="who" class="field" hidden><span data-t="whoAsk"></span><div class="seg" id="whoAi" role="radiogroup" data-tl="whoAsk"></div><small id="whoHint" role="status"></small></div>
+  <div id="brain" class="field"><label for="talkModel" data-t="workModel"></label><select id="talkModel"></select><label for="talkEffort" data-t="workEffort"></label><select id="talkEffort"></select><small id="sends" role="status"></small></div>
+  <footer><div id="sum" role="status"><p id="note"></p><small id="cost"></small><small id="low"></small></div>
+    <div id="quick"><span data-t="meShort"></span><div class="seg how" data-name="me" data-tl="me"></div><span data-t="aiShort"></span><div class="seg how" data-name="ai" data-tl="ai"></div></div>
+    <button class="main" id="start" data-t="start"></button></footer>
+</main>
+
+<main id="set" hidden>
+  <div class="head"><button class="bare icon" id="setBack" data-tip="back"><i class="ic" style="--i:url(assets/arrow-left.svg)"></i></button><h2 class="big" data-t="settings"></h2></div>
+  <div id="tabs" class="seg" role="radiogroup" data-tl="settings"></div>
+  <div class="scroll">
+  <dl data-tab="talk">
+    <dt data-t="me"></dt><dd><div class="seg how" data-name="me2" data-tl="me"></div><label class="check"><input type="checkbox" name="typing"><span data-t="typingAlways"></span></label></dd>
+    <dt data-t="ai"></dt><dd><div class="seg how" data-name="ai2" data-tl="ai"></div><label class="check"><input type="checkbox" name="captions"><span data-t="captionsOn"></span></label><div class="field"><span></span><div data-opt="capSize"></div></div><p data-t="chatHint"></p></dd>
+    <dt></dt><dd data-opt="talk"></dd>
+    <dt></dt><dd data-opt="length"></dd>
+    <dt></dt><dd data-opt="asks"></dd>
+    <dt></dt><dd data-opt="web"></dd>
+    <dt></dt><dd data-opt="finish"></dd>
+    <dt data-t="note"></dt><dd><textarea id="keep" rows="3" maxlength="500" data-ph="notePh"></textarea><p data-t="noteHint"></p></dd>
+  </dl>
+  <dl data-tab="voice">
+    <dt data-t="pay"></dt><dd id="payHere"><div id="payBox"><div class="seg" role="radiogroup" data-tl="pay"><label><input class="sr" type="radio" name="voiceMode" value="subscription"><span><span data-t="paySub"></span> <small data-t="payBest"></small></span></label><label><input class="sr" type="radio" name="voiceMode" value="api"><span data-t="payApi"></span></label><label><input class="sr" type="radio" name="voiceMode" value="pc"><span data-t="payPc"></span></label></div><p id="payHint"></p><p id="spent"></p>
+      <div id="offline"><button id="offGet"></button><button class="bare" id="offDel" data-t="offDel"></button><span id="offNote" role="status"></span></div>
+      <form id="keyForm"><input id="key" type="password" autocomplete="off" spellcheck="false" data-ph="key"><button data-t="keySave"></button><button type="button" class="bare" id="keyDel" data-t="keyDel"></button></form><p id="keyNote"></p></div></dd>
+    <dt class="sub"></dt><dd class="sub" data-opt="mouth"></dd>
+    <dt data-t="voiceName"></dt><dd id="voiceHere"></dd>
+    <dt class="here"></dt><dd class="here" data-opt="speed"></dd>
+    <dt data-t="mic"></dt><dd><div id="micHere"></div><label class="check"><input type="checkbox" name="micOn"><span data-t="micOnStart"></span></label></dd>
+    <dt class="pc"></dt><dd class="pc" data-opt="pause"></dd>
+    <dt></dt><dd data-opt="quiet"></dd>
+  </dl>
+  <dl data-tab="screen">
+    <dt></dt><dd data-opt="penColor"></dd>
+    <dt></dt><dd data-opt="penWidth"></dd>
+    <dt></dt><dd data-opt="penTool"></dd>
+    <dt></dt><dd data-opt="shots"></dd>
+    <dt></dt><dd data-opt="shotSize"></dd>
+    <dt class="see"></dt><dd class="see" data-opt="see"></dd>
+    <dt data-t="pointing"></dt><dd><label class="check"><input type="checkbox" name="mouse"><span data-t="mouseOn"></span></label></dd>
+    <dt data-t="list"></dt><dd><label class="check"><input type="checkbox" name="autoList"><span data-t="autoListOn"></span></label></dd>
+    <dt></dt><dd><div data-opt="bar"></div><button id="barHome" data-t="barHome"></button></dd>
+  </dl>
+  <dl data-tab="ais"></dl>
+  <dl data-tab="work">
+    <dt></dt><dd data-opt="permits"></dd>
+    <dt></dt><dd data-opt="notify"></dd>
+    <dt data-t="sendWork"></dt><dd><label class="check"><input type="checkbox" name="attach"><span data-t="attachOn"></span></label><label class="check"><input type="checkbox" name="openApp"><span data-t="openAppOn"></span></label><label class="check"><input type="checkbox" name="orca"><span data-t="orcaOn"></span></label><p data-t="orcaHint"></p></dd>
+  </dl>
+  <dl data-tab="keys">
+    <dt data-t="keys"></dt><dd><div class="keys"><span data-t="keyPen"></span><button class="key" id="keyPen"></button><span data-t="keyMic"></span><button class="key" id="keyMic"></button><span data-t="keyUndo"></span><button class="key" id="keyUndo"></button><span data-t="keyClear"></span><button class="key" id="keyClear"></button><span data-t="keyFold"></span><button class="key" id="keyFold"></button><span data-t="keySend"></span><button class="key" id="keySend"></button><span data-t="keyEsc"></span><kbd>Esc</kbd></div><p id="keyMsg" role="status"></p></dd>
+    <dt></dt><dd data-opt="hold"></dd>
+  </dl>
+  <dl data-tab="general">
+    <dt data-t="lang"></dt><dd><select class="langs" data-tl="lang"></select><p data-t="langHint"></p></dd>
+    <dt></dt><dd><div data-opt="history"></div><button id="pastWipe2" data-t="pastWipe"></button></dd>
+    <dt></dt><dd data-opt="theme"></dd>
+    <dt data-t="useTitle"></dt><dd><label class="check"><input type="checkbox" name="showUse"><span data-t="showUseOn"></span></label></dd>
+    <dt data-t="about"></dt><dd><span id="ver"></span><button class="bare" id="readyOpen" data-t="readyOpen"></button><button class="bare" id="howto" data-t="guideOpen"></button><button class="bare" id="tryOpen" data-t="tryOpen"></button><button class="bare" id="lic" data-t="license"></button><div><button id="report" data-t="report"></button></div><p data-t="reportHint"></p></dd>
+    <dt data-t="reset"></dt><dd><button id="reset" data-t="resetGo"></button><p data-t="resetHint"></p></dd>
+  </dl></div>
+</main>
+
+<main id="review" hidden><div class="head col"><h2 class="big" data-t="reviewTitle"></h2><p class="with"></p></div><p id="reviewNote" role="status" hidden></p><div id="items" class="scroll"></div>
+  <div id="where" class="field"><span data-t="where"></span><div class="seg" id="places" role="radiogroup" data-tl="where"></div></div>
+  <details id="how"><summary><b data-t="howTitle"></b><span id="howSum"></span></summary><div><label class="field"><span data-t="workModel"></span><select id="workModel"></select></label><label class="field"><span data-t="workEffort"></span><select id="workEffort"></select></label></div></details>
+  <div id="under"><p id="placeMoved" role="status" hidden></p><p id="workLow" role="status"></p><p id="placeHint"></p><p id="quiet" data-t="quiet"></p><p class="use"></p></div>
+  <footer><section id="wait" hidden><span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span><div role="status"><b data-t="waitTitle"></b><p id="waitSaid"></p><p id="waitWhy"></p></div><span id="waitTime" aria-hidden="true"></span><button id="waitSkip" data-t="waitSkip"></button></section>
+    <button class="bare" id="discard" data-t="discard"></button><span class="gap"></span><button id="more" data-t="more"></button><button class="main" id="approve"></button></footer></main>
+
+<main id="work" hidden><div class="head col"><h2 class="big"><span id="workTitle"></span></h2><p class="with"></p></div>
+  <div id="split"><ul id="todo" class="scroll"></ul><div class="scroll"><p id="step"></p>
+    <div id="compare" hidden><figure><button class="pic" data-tl="before"><img alt=""></button><figcaption data-t="before"></figcaption></figure><figure><button class="pic" data-tl="after"><img alt=""></button><figcaption data-t="after"></figcaption></figure><p id="compareHint" role="status"></p><button id="retake" data-t="retake"></button></div>
+    <div id="result"></div></div></div>
+  <p class="use"></p>
+  <footer><span class="gap"></span><button id="stop" data-t="stop"></button><button id="retry" data-t="retry"></button><button id="first" data-t="first"></button><button class="main" id="again" data-t="again"></button></footer></main>
+
+<dialog id="notice"><h2 data-t="noticeTitle"></h2><p></p><ul></ul><form method="dialog"><button value="no" data-t="cancel"></button><button class="main" value="ok" data-t="noticeOk"></button></form></dialog>
+<dialog id="make"><h2 data-t="freshTitle"></h2><p id="makeNone" data-t="freshNone"></p><div class="field"><span data-t="freshAi"></span><div class="seg" id="makeAi" role="radiogroup" data-tl="freshAi"></div></div><div class="field"><span data-t="freshDir"></span><select id="makeDir" data-tl="freshDir"></select><button type="button" id="makePick" data-t="freshPick"></button></div><form method="dialog"><button value="no" data-t="cancel"></button><button class="main" value="ok" id="makeOk" data-t="guideNext"></button></form></dialog>
+<dialog id="sure"><h2 data-t="discardAsk"></h2><p data-t="discardHint"></p><form method="dialog"><button value="no" data-t="cancel" autofocus></button><button value="ok" data-t="discardYes"></button></form></dialog>
+<dialog id="many"><h2 data-t="manyTitle"></h2><p data-t="manyHint"></p><form method="dialog"><button value="no" data-t="cancel"></button><button class="main" value="ok" data-t="manyOk" autofocus></button></form></dialog>
+<dialog id="slow"><h2 data-t="slowTitle"></h2><p data-t="slowHint"></p><form method="dialog"><button value="no" data-t="slowKeep"></button><button class="main" value="ok" data-t="slowLow" autofocus></button></form></dialog>
+<dialog id="tight"><h2></h2><ul></ul><form method="dialog"><button value="no" data-t="cancel"></button><button value="skip" data-t="tightSkip"></button><button class="main" value="first" data-t="tightGo" autofocus></button></form></dialog>
+<dialog id="out"><h2 data-t="outTitle"></h2><p></p><form method="dialog"></form></dialog>
+<dialog id="paid"><h2 data-t="paidTitle"></h2><p data-t="paidHint"></p><form method="dialog"><button value="no" data-t="cancel" autofocus></button><button value="ok" data-t="paidYes"></button></form></dialog>
+<dialog id="forget"><h2></h2><p data-t="forgetHint"></p><form method="dialog"><button value="no" data-t="cancel" autofocus></button><button value="ok" data-t="recordDel"></button></form></dialog>
+<dialog id="wipe"><h2 data-t="resetAsk"></h2><p data-t="resetHint"></p><form method="dialog"><button value="no" data-t="cancel" autofocus></button><button value="ok" data-t="resetGo"></button></form></dialog>
+<dialog id="ask"><h2 data-t="askTitle"></h2><p id="askWhy"></p><p id="askKind"></p><pre></pre><label class="check"><input type="checkbox" id="askKeep"><span data-t="keepAllow"></span></label><form method="dialog"><button value="no" data-t="deny" autofocus></button><button value="ok" data-t="allow"></button></form></dialog>
+<dialog id="guide"><div id="slide"><figure></figure><h2></h2><p></p></div><form method="dialog"><button class="bare" id="guideSkip" data-t="guideSkip"></button><span class="gap"></span><span id="dots" aria-hidden="true"></span><span class="gap"></span><button type="button" id="guideBack" data-t="back"></button><button type="button" class="main" id="guideNext"></button></form></dialog>
+<dialog id="leave"><h2 data-t="closing"></h2><form method="dialog"><button value="no" data-t="closeNo" autofocus></button><button value="ok" data-t="closeYes"></button></form></dialog>
+<dialog id="big"><form method="dialog"><button class="bare icon" data-tip="hideShot"><i class="ic" style="--i:url(assets/x.svg)"></i></button></form><img alt=""></dialog>
+<script src="i18n.js"></script><script src="lang/en.js"></script><script src="lang/ko.js"></script><script src="lang/ja.js"></script><script src="lang/es.js"></script><script src="lang/fr.js"></script><script src="lang/de.js"></script><script src="lang/pt.js"></script><script src="lang/mac.js"></script><script src="voice.js"></script><script src="practice.js"></script><script src="home.js"></script></body></html>

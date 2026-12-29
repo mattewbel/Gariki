@@ -1,0 +1,44 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Gariki</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; media-src blob: mediastream:; connect-src 'self'">
+<link rel="stylesheet" href="base.css"><link rel="stylesheet" href="overlay.css"></head><body>
+<canvas id="ink"></canvas><div id="marks"></div>
+<div id="side">
+  <section id="permit" class="hit" role="alertdialog" aria-labelledby="permitTitle" hidden><h2 id="permitTitle" data-t="askTitle"></h2><p id="permitWhy"></p><p id="permitKind"></p><pre></pre><p id="permitHow"></p><div><button id="deny" data-t="deny"></button><button id="allow" data-t="allow"></button></div></section>
+  <aside id="panel" class="hit" hidden><div class="ph"><div role="tablist"><button role="tab" id="tabList" data-t="list"></button><button role="tab" id="tabTalk" data-t="talk"></button></div><button id="fold" data-tip="fold"><i class="ic" style="--i:url(assets/x.svg)"></i></button></div><div id="rows"></div><div id="talk" class="talk" hidden></div></aside>
+</div>
+<aside id="one" class="hit" hidden><div class="ph"><h2></h2><button id="oneClose" data-tip="oneClose"><i class="ic" style="--i:url(assets/x.svg)"></i></button></div>
+  <div class="body"><p id="oneText"></p><img id="oneShot" alt="" hidden><div id="oneTalk" class="talk"></div></div><form id="oneForm"><input autocomplete="off" data-ph="oneHere"><button data-t="send"></button></form></aside>
+<div id="words">
+  <div id="cap" role="status" aria-live="polite"><p id="me"><i></i><span></span></p><p id="ai"><i></i><span></span></p></div>
+  <section id="offer" class="hit" hidden><p role="status"><b></b><span></span></p><div><button id="offerNo"></button><button id="offerGo"></button></div></section>
+  <p id="state" role="status" hidden><span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span id="stateText"></span><span id="stateWhat" aria-hidden="true"></span><span id="stateTime" aria-hidden="true"></span><button id="later" class="hit" data-t="later" hidden></button></p>
+  <form id="typing" class="hit" hidden><input id="text" autocomplete="off" data-ph="typeHere"><button data-t="send"></button></form>
+</div>
+<div id="dock">
+  <button id="mini" class="hit" data-tip="unfold" hidden><img src="assets/logo.svg" alt="" width="26" height="26"><span id="miniMic"><i class="ic on" style="--i:url(assets/microphone.svg)"></i><i class="ic no" style="--i:url(assets/microphone-off.svg)"></i></span><span id="miniShare"><i class="ic on" style="--i:url(assets/screen-share.svg)"></i><i class="ic no" style="--i:url(assets/screen-share-off.svg)"></i></span></button>
+  <div id="bar" class="hit" role="toolbar">
+    <span id="grip"><img src="assets/logo.svg" alt="" width="26" height="26"></span>
+    <button id="mouse" data-tip="pointer" data-key="Esc"><i class="ic" style="--i:url(assets/pointer.svg)"></i></button>
+    <span class="has"><button id="draw" data-tip="pen"><i class="ic" style="--i:url(assets/pencil.svg)"></i></button><button id="shapeMore" data-tip="shapes" aria-haspopup="true"></button>
+      <div class="pop" id="shapes" role="group" hidden><button data-tool="pen"><i class="ic" style="--i:url(assets/pencil.svg)"></i><span data-t="pen"></span></button><button data-tool="circle"><i class="ic" style="--i:url(assets/circle.svg)"></i><span data-t="circle"></span></button><button data-tool="rect"><i class="ic" style="--i:url(assets/square.svg)"></i><span data-t="rect"></span></button><button data-tool="arrow"><i class="ic" style="--i:url(assets/arrow-up-right.svg)"></i><span data-t="arrow"></span></button></div></span>
+    <button id="undo" data-tip="undo"><i class="ic" style="--i:url(assets/arrow-back-up.svg)"></i></button>
+    <button id="clear" data-tip="clear"><i class="ic" style="--i:url(assets/eraser.svg)"></i></button>
+    <hr>
+    <button id="mic" class="wide" data-tip="mic"><i class="ic on" style="--i:url(assets/microphone.svg)"></i><i class="ic no" style="--i:url(assets/microphone-off.svg)"></i><span id="micText"></span><span class="bars" id="level" aria-hidden="true"><i></i><i></i><i></i><i></i></span></button>
+    <button id="share" class="wide" data-tip="share"><i class="ic on" style="--i:url(assets/screen-share.svg)"></i><i class="ic no" style="--i:url(assets/screen-share-off.svg)"></i><span id="shareText"></span></button>
+    <span class="has"><button id="screens" data-tip="screens" aria-haspopup="true"><i class="ic" style="--i:url(assets/monitor.svg)"></i></button>
+      <div class="pop" id="shown" role="group" data-tl="screens" hidden><div class="seg" id="howMany" role="radiogroup" data-tl="screens"></div><div id="manyAsk" role="alertdialog" aria-labelledby="manyTitle" hidden><b id="manyTitle" data-t="manyTitle"></b><p data-t="manyHint"></p><div><button id="manyNo" data-t="cancel"></button><button id="manyOk" data-t="manyOk"></button></div></div><div id="shownList"></div></div></span>
+    <hr>
+    <button id="capt" data-tip="caps"><i class="ic on" style="--i:url(assets/subtitles.svg)"></i><i class="ic no" style="--i:url(assets/subtitles-off.svg)"></i></button>
+    <button id="lists" data-tip="listOpen" aria-expanded="false"><i class="ic" style="--i:url(assets/list.svg)"></i><b id="count"></b></button>
+    <span class="has"><button id="more" data-tip="menu" aria-haspopup="true"><i class="ic" style="--i:url(assets/dots.svg)"></i></button>
+      <div class="pop" id="menu" role="group" hidden><button id="type"><i class="ic" style="--i:url(assets/keyboard.svg)"></i><span data-t="type"></span></button><button id="aloud"><i class="ic on" style="--i:url(assets/volume.svg)"></i><i class="ic no" style="--i:url(assets/volume-off.svg)"></i><span id="aloudText"></span></button></div></span>
+    <button id="sendTurn" data-t="sendTurn" hidden></button>
+    <button id="end" data-t="end"></button>
+    <button id="foldBar" data-tip="foldBar"><i class="ic" style="--i:url(assets/minus.svg)"></i></button>
+  </div>
+  <p id="use"></p>
+</div>
+<div id="tip" aria-hidden="true"></div>
+<audio id="speaker" autoplay></audio>
+<script src="i18n.js"></script><script src="lang/en.js"></script><script src="lang/ko.js"></script><script src="lang/ja.js"></script><script src="lang/es.js"></script><script src="lang/fr.js"></script><script src="lang/de.js"></script><script src="lang/pt.js"></script><script src="lang/mac.js"></script><script src="voice.js"></script><script src="overlay.js"></script></body></html>
