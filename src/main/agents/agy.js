@@ -4,7 +4,7 @@ const path = require('path');
 const { fileURLToPath } = require('url');
 const { run, kill, output, cleanEnv } = require('./env');
 const { ROOM, safeId } = require('./cli');
-const { risky } = require('../permit');
+const { risky, secret } = require('../permit');
 const { read } = require('../picture');
 
 // agy sums up at half of what a model holds. This is the most it takes: a summary in the middle of the talk stops it for a while.
@@ -102,6 +102,14 @@ function wants({ toolCall: t }) {
   return { kind: 'tool', detail: String(t.title || t.name || '') };
 }
 
+// The files with passwords and keys, by name: agy knows no wildcards in its rules, and asked about every file it would also ask about its own.
+// shortcut: two folders deep, like apps/web/.env. Look further once somebody keeps them deeper.
+function secretsIn(dir, deep = 2) {
+  try {
+    return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (!e.isDirectory() ? (secret(e.name) ? [path.join(dir, e.name)] : []) : deep && !['.git', 'node_modules'].includes(e.name) ? secretsIn(path.join(dir, e.name), deep - 1) : []));
+  } catch { return []; } // a folder we may not look into
+}
+
 class AgySession {
   // `effort`: for the talk, '' = what the conversation used.
   constructor(info, { shots, model, effort = 'low', video, web }) {
@@ -140,11 +148,13 @@ class AgySession {
   async open() {
     const lock = path.join(this.shots, 'agy', ...(this.home ? ['antigravity-cli'] : []));
     if (this.home) this.#copy(lock); else { fs.rmSync(lock, { recursive: true, force: true }); fs.mkdirSync(lock, { recursive: true }); }
-    fs.writeFileSync(path.join(lock, 'settings.json'), JSON.stringify({ model: chosen() || undefined, permissions: { deny: ['command(*)', 'write_file(*)', 'mcp(*)', 'execute_url(*)', ...(this.web === 'off' ? ['read_url(*)'] : [])] } }));
+    fs.writeFileSync(path.join(lock, 'settings.json'), JSON.stringify({ model: chosen() || undefined, permissions: { deny: ['command(*)', 'write_file(*)', 'mcp(*)', 'execute_url(*)', ...(this.web === 'off' ? ['read_url(*)'] : [])], ask: secretsIn(this.cwd).map((f) => `read_file(${f})`) } }));
     await this.#connect(this.home ? ['--gemini-dir', path.dirname(lock), '--app-data-dir', path.basename(lock)] : ['--cli_dir_name', path.relative(HOME, lock).replaceAll('\\', '/')], async (p) => {
       const w = wants(p);
       if (w.kind === 'read' && (!risky(w, this.cwd) || !risky({ ...w, detail: path.resolve(this.cwd, w.detail || '') }, this.shots))) return true;
-      return ['search', 'fetch', 'read'].includes(w.kind) && !!(await this.turn?.onApproval?.(w));
+      const t = this.turn, ok = ['search', 'fetch', 'read'].includes(w.kind) && !!(await t?.onApproval?.(w));
+      if (!ok && t) t.denied = true;
+      return ok;
     }, { AGY_CLI_AUTO_COMPACT_OVERRIDE: `${LATE * 100}%` });
     // One that is not offered any more: agy takes another, and the screen said what this one gets, so no video then.
     if (this.home && !this.talkModel && !(await models()).some((m) => m.id === this.model)) { this.model = this.now.model || ''; this.wantsVideo = false; }
@@ -190,7 +200,7 @@ class AgySession {
       this.heading = ''; this.cut = !!t.stopped || r.stopReason === 'cancelled';
       if (r.usage) this.onUsage?.((r.usage.inputTokens || 0) + (r.usage.outputTokens || 0));
       if (!t.text && !this.cut && r.stopReason !== 'end_turn') throw new Error(`Antigravity stopped: ${r.stopReason}`);
-      return { text: t.text, interrupted: !!t.stopped || r.stopReason === 'cancelled' };
+      return { text: t.text, interrupted: !!t.stopped || r.stopReason === 'cancelled', denied: t.denied };
     } catch (e) { if (t.stopped) return { text: t.text, interrupted: true }; throw e; } finally { if (this.turn === t) this.turn = null; }
   }
   async ask(q, cb) {
@@ -199,7 +209,11 @@ class AgySession {
       try { await this.open(); if (this.readying === 'stop') throw new Error('stopped'); } catch (e) { await this.close(); if (this.readying === 'stop') return { text: '', interrupted: true }; throw e; } finally { this.readying = false; } // half open it would not have our limits yet
     }
     if (cb.cancelled?.()) return { text: '', interrupted: true };
-    return this.#prompt(q, cb);
+    let r = await this.#prompt(q, cb);
+    // After a "no" agy ends its turn without a word, and the user would wait for an answer. (While it gets ready nobody waits: no onText.)
+    // It may go on to the next file then and hear "no" again, so the last time it is to open nothing.
+    for (const more of ['', ' Use no more tools.']) if (cb.onText && r.denied && !r.text && !r.interrupted && !cb.cancelled?.()) r = await this.#prompt({ text: `[Gariki] The user declined that. Answer their last words without it, in the same shape as always.${more}`, images: [] }, cb);
+    return r;
   }
   async interrupt() {
     const t = this.turn;
@@ -221,4 +235,4 @@ class AgySession {
   async close() { const a = this.acp; this.acp = null; if (this.turn) this.turn.stopped = true; await a?.close(); }
 }
 
-module.exports = { list, inApp, own, models, account, login: [], parseModels, wants, Session: AgySession };
+module.exports = { list, inApp, own, models, account, login: [], parseModels, wants, secretsIn, Session: AgySession };

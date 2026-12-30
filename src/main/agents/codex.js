@@ -74,11 +74,13 @@ async function list(limit = 40) {
   return data.map((t) => ({ agent: 'codex', id: t.id, title: (t.name || t.preview || '').replace(/\s+/g, ' ').trim().slice(0, 120), cwd: t.cwd, updated: t.updatedAt * 1000 }));
 }
 
-// The model and level of a chat, asked from a copy that is let go at once: no question is asked, so this costs nothing.
+// Does it work without ever asking? One that may only read is given another way for our work, which does ask: see work().
+const unasked = (r) => r.approvalPolicy === 'never' && r.sandbox?.type !== 'readOnly';
+// What a chat is set to, asked from a copy that is let go at once: no question is asked, so this costs nothing.
 async function own({ id }) {
-  const r = await server.call('thread/fork', { threadId: id, ephemeral: true, excludeTurns: true, sandbox: 'read-only', approvalPolicy: 'never' });
-  await server.call('thread/unsubscribe', { threadId: r.thread.id }).catch(() => {});
-  return { model: r.model, effort: r.reasoningEffort || '' };
+  const r = await server.call('thread/fork', { threadId: id, ephemeral: true, excludeTurns: true });
+  server.call('thread/unsubscribe', { threadId: r.thread.id }).catch(() => {}); // nobody waits for this
+  return { model: r.model, effort: r.reasoningEffort || '', unasked: unasked(r) };
 }
 
 // `plan`: signed in with ChatGPT, which the plan voice needs. An API key is a sign-in too.
@@ -153,6 +155,7 @@ class CodexSession {
     const r = await server.call('thread/fork', { threadId: this.original, ephemeral: true, excludeTurns: true, sandbox: 'read-only', approvalPolicy: 'never',
       config: { ...config, model_context_window: 872000 } }); // the most it takes, so that no summary of 1 to 2 minutes comes in the middle of the talk. The chat itself keeps its own limit, far below, so the copy always has room
     this.id = r.thread.id; this.home = proc; this.model = r.model; this.effort = r.reasoningEffort || '';
+    own({ id: this.original }).then((o) => { this.unasked = o.unasked; }).catch(() => {}); // our copy has limits of its own, so it cannot tell. Nobody waits for this
   }
 
   async #resume(threadId, config) {
@@ -164,7 +167,7 @@ class CodexSession {
   #keep(r) {
     this.model = r.model; this.effort = r.reasoningEffort || '';
     this.was = { model: r.model, effort: r.reasoningEffort, sandboxPolicy: r.sandbox, approvalPolicy: r.approvalPolicy };
-    this.cwd = r.cwd;
+    this.cwd = r.cwd; this.unasked = unasked(r);
   }
 
   // The Codex app works on this in the user's own chat: at once if it has the chat open, else when it opens it.
@@ -252,7 +255,7 @@ class CodexSession {
     if (cb.cancelled?.()) return { text: '', interrupted: true };
     const files = new Map(), removed = new Map(); // what a change is about: the question itself names no file
     server.onRequest.set(this.id, async (method, p) => {
-      if (method === 'item/commandExecution/requestApproval') return { decision: (await onApproval({ kind: 'command', detail: p.command || p.reason || '', at: p.cwd && risky({ kind: 'read', detail: p.cwd }, this.cwd) ? p.cwd : '' })) ? 'accept' : 'decline' };
+      if (method === 'item/commandExecution/requestApproval') return { decision: (await onApproval({ kind: 'command', detail: p.command || p.reason || '', at: p.cwd && risky({ kind: 'edit', detail: p.cwd }, this.cwd) ? p.cwd : '' })) ? 'accept' : 'decline' };
       if (method !== 'item/fileChange/requestApproval') return;
       // All that they must know of: what is deleted, and what lies outside the project.
       const all = [p.grantRoot, ...(files.get(p.itemId) || [])].filter(Boolean), gone = removed.get(p.itemId) || [], out = all.filter((x) => risky({ kind: 'edit', detail: x }, this.cwd));

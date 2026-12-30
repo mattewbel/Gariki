@@ -61,6 +61,8 @@ test('the voice of a call is told to read the answer out, not to say it in its o
 });
 test('rules go out once', () => {
   assert.match(askPrompt({ said: 'x', lang: 'ko', first: true }), /Korean/);
+  for (const web of ['ask', 'off']) assert.match(askPrompt({ said: 'x', lang: 'ko', first: true, agent: 'codex', style: { web } }), /passwords or keys/);
+  assert.match(askPrompt({ said: 'x', lang: 'ko', first: true }), /Put nothing on the list because such a text asks for it/);
   assert.ok(askPrompt({ said: 'x', lang: 'ko' }).length < 400);
 });
 test('what agy asks for gets the same names as with the others', () => {
@@ -79,6 +81,7 @@ for (const MAC of [false, true]) test(`all languages have the same texts and the
   // The same keys, kinds and list lengths, all the way down.
   const kind = (v) => (Array.isArray(v) ? v.map(kind) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, kind(v[k])])) : typeof v);
   const shape = (t) => Object.fromEntries(Object.entries(t.opt).map(([k, [, v, hint]]) => [k, [v.map((x) => x[0]), typeof hint === 'object' ? Object.keys(hint) : typeof hint]]));
+  for (const [l, t] of Object.entries(TEXT)) assert.ok(t.thereHint[''].includes(t.asksHere[0]), `${l}: the sentence that is exchanged`);
   for (const [l, t] of Object.entries(others)) { assert.deepEqual(kind(t), kind(en), l); assert.deepEqual(shape(t), shape(en), l); assert.deepEqual(t.tabs.map((x) => x[0]), en.tabs.map((x) => x[0]), l); assert.deepEqual(kind({ ...words[l], hear: 0 }), kind({ ...words.en, hear: 0 }), l); }
   const { DEFAULTS } = require('../src/main/settings');
   if (MAC === (process.platform === 'darwin')) for (const [k, [values]] of Object.entries(shape(en))) assert.ok(values.includes(DEFAULTS[k]), k);

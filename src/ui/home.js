@@ -380,7 +380,7 @@ async function drawHow() {
   drawUse(r.usage); count();
   $('#where').hidden = r.places.length < 2;
   $('#places').replaceChildren(...r.places.map((v) => el('label', {}, radio('place', v === place, () => { place = chose.place = v; $('#placeMoved').hidden = true; drawHow().then(() => document.querySelector('input[name=place]:checked')?.focus()); }), L.placeNames[v])));
-  $('#how').hidden = !!place; $('#placeHint').textContent = L.thereHint[place];
+  $('#how').hidden = !!place; $('#placeHint').textContent = place || !r.unasked ? L.thereHint[place] : L.thereHint[''].replace(...L.asksHere);
   if (place) return;
   const draw = (list) => {
     const nameOfModel = (id) => list.find((x) => x.id === id)?.name || id, picks = list.filter((x) => x.id !== own.model);

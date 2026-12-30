@@ -26,9 +26,18 @@ const PLAIN = new RegExp(`^(${[
 ].join('|')})`, 'i');
 // With these options even they write a file or start another program.
 const WRITES = /\s--(output|pre|fix|write|in-place|open-files)\b|^(sort|tree)\s.*-\w*o|^uniq(?!(\s+-\S+)*$)|^sed\s(?!-n\s+["']?\d+(,(\d+|\$))?p["']?(\s+[^-\s]\S*)*$)|prettier\s.*-w\b|^git\s.*\s-O/i;
-const plain = (all) => { const c = all.replace(/\d?>&\d|\d?>\s*(\/dev\/null|nul|\$null)(?=\s|$)/gi, ''); return !/`|\$\(|<\(|>|\n/.test(c) && c.split(/&&|\|\||[;|&]/).map((x) => x.trim()).every((x) => PLAIN.test(x) && !WRITES.test(x)); };
+// PowerShell runs what stands in ( ) and { }, whatever comes before it: "echo (del a)". In quotes it is only text. PowerShell takes curly quotes for quotes too, so one of those may end what a plain one began.
+const CODE = /[(){}\u2018-\u201e]/, unquoted = (c) => c.replace(/"[^"\u201c-\u201e]*"|'[^'\u2018-\u201b]*'/g, '""');
+const plain = (all) => { const c = all.replace(/\d?>&\d|\d?>\s*(\/dev\/null|nul|\$null)(?=\s|$)/gi, ''); return !/`|\$\(|<\(|>|\n/.test(c) && !(/[(){}]/.test(c) && CODE.test(unquoted(c))) && c.split(/&&|\|\||[;|&]/).map((x) => x.trim()).every((x) => PLAIN.test(x) && !WRITES.test(x)); };
 // The shell itself must be the first word: with another command before it, that one must not get lost.
 const SHELL = /^("[^"]*[\\/]|"|[^\s"&|;]*[\\/])?(powershell|pwsh|cmd|bash|zsh|sh)(\.exe)?"?\s+((-NoProfile|-NonInteractive|-NoLogo)\s+)*(-Command|-lc|-c|\/d \/s \/c|\/c)\s+/i;
+// What the shell is told to do, without the quotes around all of it.
+const inner = (d) => d.replace(SHELL, '').trim().replace(/^("|')([\s\S]*)\1$/, '$2');
+// Code between two quoted pieces, which are not one text: "echo a" (del b) "c". And PowerShell never sees the quotes around single words after -Command: what looks like text there (echo "(del a)") is code.
+const codeIn = (d) => {
+  const shell = d.match(SHELL)?.[0] || '', c = d.slice(shell.length).trim(), one = /^("(\\.|[^"\\])*"|'[^']*')$/.test(c);
+  return /[(){}]/.test(/powershell|pwsh/i.test(shell) && !one ? c : c.replace(/"(\\.|[^"\\])*"|'[^']*'/g, ''));
+};
 // Tokens that name a place by themselves: C:\x, \\server, /x, ~, .. and the home folder variables.
 // A place in quotes may have spaces, one without ends at the first.
 const PLACE = String.raw`(?:[a-z]:[\\/]|\\\\|\/(?!dev\/null)(?=\w)|~|\.\.(?=[\\/\s"']|$)|\$home|\$env:|%\w+%)`;
@@ -37,6 +46,11 @@ const placesIn = (c) => [...c.matchAll(PLACES)].map((m) => m[1] ?? m[2] ?? m[3])
 
 // Every other word that may be a path: "link/x" can lead out of the project too. One with a wildcard counts up to the folder before it.
 const namesIn = (c) => [...c.matchAll(/"([^"]*)"|'([^']*)'|([^\s"'=(),;|&<>]+)/g)].map((m) => (m[1] ?? m[2] ?? m[3]).replace(/[^\\/]*[*?|:<>\n][^]*$/, '')).filter((t) => t && !/^[\\/~$%-]/.test(t));
+
+// Files made to hold passwords and keys. The AI may read them during the talk, but not without asking, also inside the project.
+const SECRETS = ['*.env', '.env.*', '.netrc', '_netrc', '*.pem', '*.key', '*.p8', '*.p12', '*.pfx', '*.jks', '*.keystore', '*.ppk', 'id_rsa', 'id_ecdsa', 'id_ed25519', 'id_ecdsa_sk', 'id_ed25519_sk'];
+const SECRET = new RegExp(`^(?!.*\\.(example|sample|template|dist|defaults?)$)(${SECRETS.map((g) => g.replaceAll('.', '\\.').replaceAll('*', '.*')).join('|')})$`, 'i');
+const secret = (p) => SECRET.test(p.split(/[\\/]/).pop().replace(/:.*|[. ]+$/g, '')); // for Windows "x.pem." and "x.pem::$DATA" are x.pem
 
 // Where it really is: a link inside the project may lead out of it. What is not there yet is judged by its folder, a link to nothing by nobody: then they click.
 function real(p) {
@@ -63,10 +77,10 @@ function outside(p, cwd) {
 function risky({ kind, detail, unsure, removes, at }, cwd) {
   if (kind === 'search' || kind === 'fetch') return false;
   if (!cwd || !detail || unsure || removes || at) return true;
-  if (kind === 'read' || kind === 'edit') return outside(detail, cwd);
+  if (kind === 'read' || kind === 'edit') return outside(detail, cwd) || (kind === 'read' && secret(detail));
   if (kind !== 'command') return true;
-  const c = detail.replace(SHELL, '').trim().replace(/^("|')([\s\S]*)\1$/, '$2');
-  return !plain(c) || DANGER.test(c) || [...placesIn(c), ...namesIn(c)].some((p) => outside(p, cwd));
+  const c = inner(detail);
+  return !plain(c) || codeIn(detail) || DANGER.test(c) || [...placesIn(c), ...namesIn(c)].some((p) => outside(p, cwd));
 }
 
 // What a command does, in words for someone who does not read commands. A command can match several.
@@ -84,12 +98,12 @@ function describe({ kind, detail, removes, at }, cwd, lang) {
   const t = say(lang).does, d = String(detail || '');
   if (removes) return d.split('\n').some((p) => !cwd || outside(p, cwd)) ? `${t.remove} ${t.outside}` : t.remove;
   if (kind === 'search' || kind === 'fetch') return '';
-  if (kind === 'read' || kind === 'edit') return !cwd || !d || outside(d, cwd) ? t.outside : t[kind];
+  if (kind === 'read' || kind === 'edit') return [(!cwd || !d || outside(d, cwd)) && t.outside, kind === 'read' && secret(d) && t.secret].filter(Boolean).join(' ') || t[kind];
   if (kind !== 'command') return t.tool;
-  const c = d.replace(SHELL, '').trim().replace(/^("|')([\s\S]*)\1$/, '$2'), out = DOES.filter(([, re]) => re.test(c)).map(([k]) => t[k]), known = out.length > 0;
+  const c = inner(d), out = DOES.filter(([, re]) => re.test(c)).map(([k]) => t[k]), known = out.length > 0;
   // Next to a known command, /F and /IM are more likely its options than places.
   if (at || (cwd && [...placesIn(c), ...namesIn(c)].some((p) => (!known || !/^\/\w{1,4}$/.test(p)) && outside(p, cwd)))) out.push(t.outside);
-  if (!known) out.push(!plain(c) ? t.unknown : c.split(/&&|\|\||[;|&]/).every((x) => LOOKS.test(x.trim())) ? t.look : t.check);
+  if (!known) out.push(!plain(c) || codeIn(d) ? t.unknown : c.split(/&&|\|\||[;|&]/).every((x) => LOOKS.test(x.trim())) ? t.look : t.check);
   return out.join(' ');
 }
 
@@ -146,10 +160,11 @@ const goesOn = (text, lang) => { const t = squeeze(text); return t.length < 24 &
 const say = (lang) => (words[lang] || words.en).say;
 // Read aloud: a name is enough, the whole text is on the screen.
 function question({ kind, detail }, isRisky, lang, does = '') {
-  let d = String(detail || '').slice(0, 80);
+  let d = String(detail || ''); const tell = kind === 'command' || (kind === 'read' && secret(d));
   if (kind === 'fetch') try { d = new URL(detail).hostname; } catch { /* keep the text */ }
   if (kind === 'read' || kind === 'edit') d = path.basename(d);
-  return `${say(lang)[kind](d)} ${kind === 'command' && does ? `${does} ` : ''}${isRisky ? say(lang).click : say(lang).ask}`;
+  d = d.slice(0, 80);
+  return `${say(lang)[kind](d)} ${tell && does ? `${does} ` : ''}${isRisky ? say(lang).click : say(lang).ask}`;
 }
 
-module.exports = { risky, describe, intent, choice, doubts, wantsEnd, goesOn, question, say };
+module.exports = { SECRETS, secret, risky, describe, intent, choice, doubts, wantsEnd, goesOn, question, say };

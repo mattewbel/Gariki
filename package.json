@@ -1,7 +1,7 @@
 {
   "name": "gariki",
   "productName": "Gariki",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Point at your screen, talk, and let your own AI coding session see, ask back and fix.",
   "main": "src/main/main.js",
   "type": "commonjs",

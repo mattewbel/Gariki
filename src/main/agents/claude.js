@@ -4,6 +4,7 @@ const path = require('path');
 const { ROOM, CliSession, safeId, randomUUID } = require('./cli');
 const { output } = require('./env');
 const picture = require('../picture');
+const { SECRETS, secret, risky } = require('../permit');
 
 const ROOT = path.join(process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude'), 'projects');
 const CHUNK = 128 * 1024;
@@ -114,6 +115,8 @@ class ClaudeSession extends CliSession {
   // `unborn`: a new session has no file yet, so there is nothing to resume until the first words went out.
   // `effort`: for the talk, '' = what the session used.
   constructor(info, { shots, model, effort = 'low', web }) { super(info); this.shots = shots; this.talkModel = model; this.talkEffort = effort; this.web = web; this.unborn = !info.id; this.id ||= randomUUID(); this.title = info.title; }
+  // Does it work without asking, or hardly ever?
+  get unasked() { return ['auto', 'bypassPermissions'].includes(this.mode); }
   #run(model, extra) {
     if (model) extra.push('--model', model);
     return this._launch('claude', [...START, '--include-partial-messages', ...(this.unborn ? ['--session-id', this.id, '--name', this.title] : ['--resume', safeId(this.id)]), '--permission-prompt-tool', 'stdio', ...extra], read);
@@ -124,8 +127,8 @@ class ClaudeSession extends CliSession {
     if (!this.model && !this.unborn) Object.assign(this, await original(this.id));
     const file = path.join(this.shots, 'talk.json');
     // Claude Code would sum up a conversation of 370,000 tokens, in the middle of the talk and for good. With room for more the user's own app does that later.
-    await fs.writeFile(file, '{"disableAllHooks":true,"autoCompactWindow":900000}');
-    await this.#run(this.talkModel || this.model, ['--tools', `Read,Grep,Glob${this.web === 'off' ? '' : ',WebSearch,WebFetch'}`, '--strict-mcp-config', ...(this.talkEffort || this.effort ? ['--effort', this.talkEffort || this.effort] : []), '--settings', file]);
+    await fs.writeFile(file, JSON.stringify({ disableAllHooks: true, autoCompactWindow: 900000, permissions: { ask: ['Grep', ...SECRETS.map((g) => `Read(//**/${g})` /* anywhere, also where they allowed all reading */)] } }));
+    await this.#run(this.talkModel || this.model, ['--permission-mode', 'default' /* theirs may be never to ask */, '--tools', `Read,Grep,Glob${this.web === 'off' ? '' : ',WebSearch,WebFetch'}`, '--strict-mcp-config', ...(this.talkEffort || this.effort ? ['--effort', this.talkEffort || this.effort] : []), '--settings', file]);
     if (!this.talkModel || this.talkModel === this.model || this.unborn) return;
     // A model that cannot hold this conversation would have it summed up in the user's own session first.
     if (await this.#left() < 0) { await this._kill(); throw new Error('too-long'); }
@@ -136,7 +139,13 @@ class ClaudeSession extends CliSession {
 
   async ask({ text, images }, { onApproval, ...cb }) {
     if (!this.proc) await this.open();
-    this._control = (m) => this.#permit(m, async (w) => ['search', 'fetch', 'read'].includes(w.kind) && onApproval(w));
+    this._control = (m) => {
+      const { tool_name: tool, input: i = {} } = m.request, ours = (m.request.decision_reason_rule_source || 'flagSettings') === 'flagSettings', // else a rule of their own wants them to be asked
+        search = tool === 'Grep' && !secret(i.path || ''), sample = ours && tool === 'Read' && /[\\/]\.env\.[^\\/]*$/i.test(i.file_path || '') && !risky({ kind: 'read', detail: i.file_path }, this.cwd);
+      // A search of a whole folder would show what stands in the files with passwords, and nobody would be asked: it leaves them out.
+      if (search) i.glob = [i.glob, ...SECRETS.map((g) => `!${g.replace(/[a-z]/g, (c) => `[${c}${c.toUpperCase()}]`)}`)].filter(Boolean).join(' '); // in capitals too: it tells them apart
+      return this.#permit(m, async (w) => sample /* .env.example: our rule for .env.* stopped it */ || (ours && search && (!i.path || !risky(w, this.cwd))) || (['search', 'fetch', 'read'].includes(w.kind) && onApproval(w)));
+    };
     const content = await this.#content(text, images);
     if (cb.cancelled?.()) return { text: '', interrupted: true };
     this.unborn = false;
@@ -160,7 +169,7 @@ class ClaudeSession extends CliSession {
   // Only when there is no Claude app to hand the list to. It may do what the user lets this session do anyway.
   async work({ text, images = [], model, effort }, { onApproval, ...cb }) {
     const content = await this.#content(text, images); // first: nothing may fail once the process that may edit is there
-    await this.#run(model || this.model, ['--permission-mode', ['auto', 'bypassPermissions'].includes(this.mode) ? this.mode : 'acceptEdits', ...(effort || this.effort ? ['--effort', effort || this.effort] : [])]);
+    await this.#run(model || this.model, ['--permission-mode', this.unasked ? this.mode : 'acceptEdits', ...(effort || this.effort ? ['--effort', effort || this.effort] : [])]);
     this._control = (m) => this.#permit(m, onApproval);
     if (cb.cancelled?.()) { await this._kill(); return { text: '', interrupted: true }; }
     // This process may edit, so it must not outlive the approved work.

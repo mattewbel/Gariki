@@ -414,7 +414,7 @@ function places(f) {
 }
 function review() {
   const { agent, title } = fb.info, a = fb.agent, s = settings.all();
-  return { list: fb.list, title, agent, targets: fb.targets, id: idOf(fb), settings: settings.forWindow(), want: { model: s.workModels[agent], effort: s.workEfforts[agent] }, own: { model: a.model, effort: a.effort }, places: places(fb), orcaOff: orcaOnly(fb) && !fb.orca, usage: usage() };
+  return { list: fb.list, title, agent, targets: fb.targets, id: idOf(fb), settings: settings.forWindow(), want: { model: s.workModels[agent], effort: s.workEfforts[agent] }, own: { model: a.model, effort: a.effort }, unasked: !!a.unasked, places: places(fb), orcaOff: orcaOnly(fb) && !fb.orca, usage: usage() };
 }
 for (const [name, f] of Object.entries(api)) {
   ipcMain.handle(name, async (e, ...a) => {

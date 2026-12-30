@@ -4,7 +4,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 require.cache[require.resolve('electron')] ??= { exports: {} };
-const { risky, describe, intent, choice, doubts, wantsEnd, say } = require('../src/main/permit');
+const { risky, describe, question, intent, choice, doubts, wantsEnd, say } = require('../src/main/permit');
 const { Feedback } = require('../src/main/feedback');
 const { parseModels } = require('../src/main/agents/agy');
 const { holdWatch, SHORTCUT } = require('../src/main/keys');
@@ -18,6 +18,47 @@ test('risky requests: deleting, leaving the project, the network, anything unkno
   assert.equal(risky({ kind: 'edit', detail: 'src/a.js' }, cwd), false);
   assert.equal(risky({ kind: 'tool', detail: 'mcp' }, cwd), true);
   assert.equal(risky({ kind: 'search', detail: 'x' }, cwd), false);
+});
+test('code in brackets needs a click, brackets in quotes do not', () => {
+  const c = (detail) => risky({ kind: 'command', detail }, 'D:/work/app');
+  for (const x of ["ls | where { Set-Content a.txt x }", "ls | where {[IO.File]::WriteAllText('a','b')}", 'echo (Set-Content a.txt x)', 'cat (New-Item a.txt)', 'powershell -Command "echo (ni a)"', 'powershell -Command "echo a" (ni b) "c"', 'powershell.exe -NoProfile -NonInteractive -Command echo "(1+2)"', "pwsh -c echo '(ni a)'", 'powershell.exe -NoProfile -Command echo ".\\" "(1+2)"', 'powershell.exe -Command "echo "\'(1+2)\'" end"', '"echo a" (ni b) "c"', `echo '"' (ni a) '"'`, 'echo "\\" (ni a) "\\"', 'echo \u201c\'\u201d (ni a) \u201c\'\u201d', 'echo "x\u201d (ni a) \u201cy"', 'echo \'x\u2019 (ni a) \u2018y\'']) assert.equal(c(x), true, x);
+  for (const x of ['grep -n "open(" src/a.js', "rg 'a{2}' src", 'git log --grep "fix (a)"', 'rg "we\u2019re (not)" src', 'powershell -Command "rg \\"open(\\" src"', 'powershell -Command rg "a b" src', 'bash -lc \'rg "open(" src\'', 'bash -lc "rg -F \'don\u2019t\' src"', 'npm test -- -t "adds (two)"']) assert.equal(c(x), false, x);
+  assert.equal(c('pwsh -Command Get-Content "\'D:\\work\\app Backup\\config.txt\'"'), true, 'a folder next to the project');
+});
+test('files with passwords and keys are asked about, samples and ordinary files are not', (t) => {
+  const cwd = 'D:/work/app', does = say('ko').does, r = (detail, kind = 'read') => risky({ kind, detail }, cwd);
+  for (const x of ['.env', 'D:/work/app/apps/web/.env.local', 'D:\\work\\app\\.ENV', 'prod.env', '.env.production', '.env.qa', '.env.secrets', 'keys/server.pem', 'keys/server.PEM', 'keys/rsa_key.p8', '.netrc', 'keys/server.pem.', 'keys/server.pem ', '.env::$DATA', 'id_ed25519', 'id_ed25519_sk']) { assert.equal(r(x), true, x); assert.equal(describe({ kind: 'read', detail: x }, cwd, 'ko'), does.secret, x); }
+  for (const x of ['.env.example', '.env.sample', '.env.local.example', 'env.js', 'src/environment.ts', 'id_ed25519.pub', 'keys.js', '.envrc.md']) assert.equal(r(x), false, x);
+  assert.equal(r('cat .env', 'command'), false, 'commands come after the approval only');
+  const ask = question({ kind: 'read', detail: `D:/work/app/${'long-folder/'.repeat(8)}.env` }, true, 'ko', does.secret); assert.ok(ask.includes('.env') && ask.includes(does.secret), ask); assert.ok(question({ kind: 'read', detail: `${'a'.repeat(90)}.pem` }, true, 'ko', does.secret).includes(does.secret)); assert.ok(!question({ kind: 'read', detail: 'a.js' }, true, 'ko', does.outside).includes(does.outside));
+  assert.equal(r('.env', 'edit'), false, 'writing a value into it tells the AI nothing');
+  const { secretsIn } = require('../src/main/agents/agy'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gariki-')); t.after(() => fs.rmSync(dir, { recursive: true }));
+  for (const f of ['.env', '.env.example', 'apps/web/.env.local', '.vercel/.env.production.local', 'node_modules/x/.env', '.git/x.key']) { fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true }); fs.writeFileSync(path.join(dir, f), ''); }
+  assert.deepEqual(secretsIn(dir).sort(), ['.env', '.vercel/.env.production.local', 'apps/web/.env.local'].map((f) => path.join(dir, f)).sort()); assert.deepEqual(secretsIn(path.join(dir, 'gone')), []);
+});
+test('Claude Code: a search leaves the files with passwords out; one inside such a file is asked about', async () => {
+  const { Session } = require('../src/main/agents/claude'), s = new Session({ id: '0425e119-a19d-47c5-a099-61b01df42334', cwd: 'D:/work/app', title: '' }, { shots: '.' }), asked = [], sent = [];
+  s.proc = { stdin: { write: (l) => sent.push(JSON.parse(l)) } }; s.ask({ text: 'x', images: [] }, { onApproval: async (w) => { asked.push(w.detail); return false; } }); await tick(); sent.length = 0;
+  const want = async (tool_name, input, more) => { await s._control({ request_id: '1', request: { subtype: 'can_use_tool', tool_name, input, ...more } }); await tick(); return sent.pop().response.response; };
+  const all = await want('Grep', { pattern: 'KEY', glob: '*.{js,ts}' }); assert.equal(all.behavior, 'allow'); assert.match(all.updatedInput.glob, /^\*\.\{js,ts\} !\*\.\[eE\]\[nN\]\[vV\] /);
+  assert.equal((await want('Grep', { pattern: 'KEY', path: 'D:/work/app/src' })).behavior, 'allow'); assert.equal((await want('Read', { file_path: 'D:/work/app/.env.example' })).behavior, 'allow'); assert.deepEqual(asked, []);
+  assert.equal((await want('Grep', { pattern: 'KEY', path: '.env' })).behavior, 'deny'); assert.equal((await want('Read', { file_path: 'D:/work/app/.env' })).behavior, 'deny'); assert.equal((await want('Grep', { pattern: 'KEY', path: 'C:/other' })).behavior, 'deny');
+  assert.deepEqual(asked, ['.env', 'D:/work/app/.env', 'C:/other']); assert.equal((await want('Edit', { file_path: 'D:/work/app/a.js' })).behavior, 'deny'); assert.equal(asked.length, 3);
+  assert.equal((await want('Grep', { pattern: 'KEY', path: 'src' }, { decision_reason_rule_source: 'flagSettings' })).behavior, 'allow'); assert.equal((await want('Grep', { pattern: 'KEY', path: 'src' }, { decision_reason_rule_source: 'userSettings' })).behavior, 'deny', 'their own rule asks'); assert.equal(asked.length, 4);
+});
+test('Antigravity: after a "no" it is asked once more for an answer, but not while it gets ready', async () => {
+  const { Session } = require('../src/main/agents/agy'), s = new Session({ id: '', title: 't', cwd: '.' }, { shots: '.' }), sent = []; let silent = true;
+  s.acp = { proc: {}, req: async (m, p) => { sent.push(p.prompt.at(-1).text); if (silent) s.turn.denied = true; else s.turn.text = 'ok'; silent = false; return { stopReason: 'end_turn' }; }, close: async () => {} };
+  assert.equal((await s.ask({ text: 'x', images: [] }, { onText: () => {} })).text, 'ok'); assert.equal(sent.length, 2); assert.match(sent[1], /declined/);
+  silent = true; await s.ask({ text: 'ready?', images: [] }, {}); assert.equal(sent.length, 3);
+  let no = 2; s.acp.req = async (m, p) => { sent.push(p.prompt.at(-1).text); if (no-- > 0) s.turn.denied = true; else s.turn.text = 'ok'; return { stopReason: 'end_turn' }; };
+  assert.equal((await s.ask({ text: 'two files', images: [] }, { onText: () => {} })).text, 'ok', 'two files, two times no'); assert.match(sent.at(-1), /no more tools/);
+});
+test('which sessions work without asking', async (c) => {
+  const { Session } = require('../src/main/agents/claude'), s = new Session({ id: '0425e119-a19d-47c5-a099-61b01df42334', cwd: '.', title: '' }, { shots: '.' });
+  for (const [mode, un] of [['bypassPermissions', true], ['auto', true], ['default', false], ['acceptEdits', false], [undefined, false]]) { s.mode = mode; assert.equal(s.unasked, un, mode); }
+  const { server, own } = require('../src/main/agents/codex'), { call } = server; c.after(() => { server.call = call; });
+  for (const [approvalPolicy, type, un] of [['never', 'dangerFullAccess', true], ['never', 'workspaceWrite', true], ['never', 'readOnly', false], ['on-request', 'dangerFullAccess', false]]) { server.call = async () => ({ thread: { id: 'x' }, approvalPolicy, sandbox: { type } }); assert.equal((await own({ id: 'x' })).unasked, un, `${approvalPolicy} ${type}`); }
 });
 test('short spoken answers, and nothing else, are taken as an answer', () => {
   const want = { allow: ['허용', '네, 허용해 줘.', 'Allow it'], deny: ['거부', '허용하지 마', '아니, 안 돼', "Don't allow"], end: ['피드백 끝.', '이제 피드백 끝낼게요', 'End the feedback', '작업 시작하자', '이제 작업 들어가자'], yes: ['응', '네 끝내줘', 'Yes please'], no: ['아니요 아직', '계속할게', 'not yet'], null: ['아니 그거 말고 버튼', '허용 버튼을 파랗게', '이게 안 돼서 그래', '피드백 끝 버튼을 파랗게', '작업 시작 버튼', '작업 시작 화면'] };
@@ -434,7 +475,7 @@ test('an agent that had to begin anew gets the rules again', async () => {
 test('Codex: after its program ended the talk goes on in a new copy of the same chat', async (c) => {
   const { server, Session } = require('../src/main/agents/codex'), { call, start, proc } = server, s = new Session({ id: 'chat', cwd: '.', title: '' }); let n = 0; const forks = [];
   c.after(() => Object.assign(server, { call, start, proc }));
-  server.start = async () => { server.proc ??= { n: ++n }; }; server.call = async (m, p) => { if (m === 'thread/fork') forks.push(p.threadId); return m === 'config/read' ? { config: {} } : { thread: { id: `copy${forks.length}` }, model: 'm' }; };
+  server.start = async () => { server.proc ??= { n: ++n }; }; server.call = async (m, p) => { if (m === 'thread/fork' && p.sandbox) forks.push(p.threadId); /* the one without limits only looks how the chat is set */ return m === 'config/read' ? { config: {} } : { thread: { id: `copy${forks.length}` }, model: 'm' }; };
   await s.open(); assert.equal(await s.again(), false); server.proc = null; assert.equal(await s.again(), true); assert.equal(s.id, 'copy2'); assert.deepEqual(forks, ['chat', 'chat']); assert.equal(await s.again(), false);
 });
 test('Codex: a change is judged by its files; without them the user is asked', async (c) => {
