@@ -5,7 +5,7 @@
 
 **Point at your screen, say what to change, and the coding AI you already use does it.** Gariki is a free Windows app for Codex, Claude Code and Antigravity. Circle a spot and explain by voice or text; the AI asks back when something is unclear, and no file is changed before you approve the list.
 
-**[Download 1.0.1 for Windows](../../releases/latest/download/Gariki-Setup-1.0.1.exe)** · [Latest release](../../releases/latest)<br>
+**[Download 1.0.2 for Windows](../../releases/latest/download/Gariki-Setup-1.0.2.exe)** · [Latest release](../../releases/latest)<br>
 [Mac beta](#mac-beta) · [User manual](docs/manual.md)
 
 Windows 10 and 11 (64-bit) · macOS 13 or later (beta) · No account, ads or tracking
@@ -25,7 +25,7 @@ Instead of typing “In the field that shows the invite code, add a copy button 
 ## First install
 
 1. Install at least one of [Codex](https://learn.chatgpt.com/docs/codex/cli), [Claude Code](https://code.claude.com/docs/en/setup) or [Antigravity](https://antigravity.google/download) and sign in.
-2. Select **Download 1.0.1 for Windows** above, then open and install it. The app is not signed, so Windows may show “Windows protected your PC”. If you got the file here, choose **More info → Run anyway**.
+2. Select **Download 1.0.2 for Windows** above, then open and install it. The app is not signed, so Windows may show “Windows protected your PC”. If you got the file here, choose **More info → Run anyway**.
 3. The first start has a short practice where you try the buttons one by one. It calls no AI, so it uses none of your plan.
 4. Pick the session you were working in and the screen to show, then start. When you are done, press **End feedback**, check the list and approve it.
 
@@ -75,7 +75,7 @@ If you let the ChatGPT voice read the answers, they go to OpenAI too. If an AI i
 
 It is made on a Windows PC and **has not been started on a real Mac yet.** If you try it, please [tell us](../../issues) how it went.
 
-[Apple silicon (M1 or later)](../../releases/latest/download/Gariki-1.0.1-mac-apple-silicon.zip) · [Intel Mac](../../releases/latest/download/Gariki-1.0.1-mac-intel.zip)
+[Apple silicon (M1 or later)](../../releases/latest/download/Gariki-1.0.2-mac-apple-silicon.zip) · [Intel Mac](../../releases/latest/download/Gariki-1.0.2-mac-intel.zip)
 
 1. Unzip it, move Gariki to the **Applications** folder and open it.
 2. If macOS blocks it, go to **System Settings → Privacy & Security**, scroll down and choose **Open Anyway**.
@@ -91,6 +91,9 @@ Gariki tells you why and shows a button to go on with the free voice. If its fil
 
 **Where are my conversations kept?**<br>
 Only on this PC, as text, the last 100. You can turn that off in Settings.
+
+**How do I update?**<br>
+On Windows, Gariki asks GitHub for a new version each time it starts. If there is one, a line with an **Update** button appears at the top; nothing is downloaded before you press it. Gariki then closes for a moment and opens again in the new version. Versions 1.0.0 and 1.0.1 cannot do this yet, so install the new file over them once. On a Mac, download the new version yourself.
 
 **How do I uninstall?**<br>
 Use **Windows Settings → Apps → Gariki → Uninstall**. Gariki’s settings, history and voice files go with it. Your AI sessions and projects stay. On a Mac, move Gariki and the folder `~/Library/Application Support/Gariki` to the Trash.
@@ -118,7 +121,7 @@ Gariki is an independent project. It is not made or endorsed by OpenAI, Anthropi
 
 Compare the SHA-256 of your file with the one in the [latest release](../../releases/latest).
 
-    certutil -hashfile Gariki-Setup-1.0.1.exe SHA256
+    certutil -hashfile Gariki-Setup-1.0.2.exe SHA256
 
 [Build and test](docs/manual.md#development)
 

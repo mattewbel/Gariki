@@ -94,7 +94,7 @@ TEXT.ja = {
   penOwn: '好きな色を選ぶ', penAi: 'オレンジ：AIの色', penAiWhy: 'オレンジはAIが画面に印をつけるときに使う色です。同じ色だと誰の印か分からなくなるため、選ぶことはできません。', penNear: '赤からオレンジに近い色はAIの印と見分けにくいため選べません。別の色を選んでください。',
   past: '履歴', pastWipe: '履歴をすべて削除', pastWiped: 'すべて削除しました', pastKept: { off: '新しい履歴は保存していません。「設定 > 一般」で変更できます。', text: 'テキストのみこのPCに保存しています。「設定 > 一般」で変更できます。', photo: 'テキストとスクリーンショットをこのPCに保存しています。「設定 > 一般」で変更できます。' }, pastCount: (n) => (n ? `変更 ${n}件` : '変更なし'), pastNone: 'まだ履歴がありません。会話が終わるとここに表示されます。', pastOff: '履歴の保存はオフです。「設定 > 一般」でオンにできます。', pastAsk: '履歴をすべて削除しますか？', recordAsk: 'この履歴を削除しますか？', forgetHint: 'このPCから削除され、元に戻せません。元のAIセッションには影響しません。', recordDel: '削除', recordGo: 'このセッションでもう一度話す', recordSaid: '作業結果',
   outcomes: { none: '作業未開始', codex: 'Codexアプリに送信', claude: 'Claudeアプリ用にコピー', agy: 'Antigravityアプリ用にコピー', orca: 'Orcaに送信', here: 'このアプリで作業', stopped: '作業停止', failed: '作業未完了' },
-  updateNew: (v) => `バージョン ${v} が利用できます。`, updateGo: 'アップデート', updateBusy: (p) => `アップデートをダウンロード中 ${p}%`, updateFail: 'アップデートできませんでした。少し待ってからもう一度お試しください。',
+  updateNew: (v) => `バージョン ${v} が利用できます。`, updateGo: 'アップデート', updateBusy: (p) => `アップデートをダウンロード中 ${p}%。完了すると Gariki はいったん閉じ、自動でもう一度開きます。`, updateLater: (v) => `バージョン ${v} をダウンロードしました。Gariki を閉じるとインストールされます。`, updateFail: 'アップデートできませんでした。少し待ってからもう一度お試しください。',
   // several screens, frames that were moved
   screens: '見せる画面を変える', oneScreen: '1つだけ', manyScreens: '複数を同時に', manyTitle: '複数の画面を同時に見せますか？', manyHint: '話すたびに、選んだ画面の数だけ画像を送ります。画面が多いほどそのAIの使用量が増え、返事が少し遅くなることがあります。この案内は一度だけ表示されます。', manyOk: '同時に見せる', markMoved: '動かした場所は、次の言葉と一緒にAIに伝わります。してほしいことを話してください。',
   // a try before the first talk

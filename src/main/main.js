@@ -283,7 +283,7 @@ const api = {
     n.on('click', () => { home?.show(); home?.focus(); });
     n.show();
   },
-  'update:install': () => update.install(),
+  'update:install': () => update.install(() => !phase && !offline.downloading()),
   sessions: (limit) => listSessions(limit, settings.all().hide),
   // On a Mac the user has to allow pictures of the screen first. The first look at them makes macOS ask, and puts us in its list.
   access: () => ({ screen: !MAC || systemPreferences.getMediaAccessStatus('screen') === 'granted' }),
@@ -439,7 +439,7 @@ app.whenReady().then(() => {
   // Opened where it was unpacked, macOS runs it from a hidden copy: permissions and "open again" would not hold.
   if (MAC && app.getPath('exe').includes('/AppTranslocation/')) { quitting = true; dialog.showMessageBoxSync({ message: words[settings.all().lang].say.move }); return app.quit(); }
   openHome();
-  update.start((s) => send(home, 'update', s));
+  home.webContents.once('did-finish-load', () => update.start((s) => send(home, 'update', s))); // earlier, the page would miss the news
   for (const e of ['lock-screen', 'suspend']) powerMonitor.on(e, () => { left = Date.now(); if (opening) opening.locked = true; if (overlay) rest(); send(overlay, 'locked'); });
   // A Mac takes a program that says "not yet" for one that does not want it to shut down. So everything is let go here, and nobody waits.
   if (MAC) powerMonitor.on('shutdown', () => { if (quitting) return; quitting = true; if (fb) note(fb); fb?.close(); opening?.agent?.close(); offline.stop(); codex.stop(); });

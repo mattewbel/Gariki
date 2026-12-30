@@ -109,7 +109,7 @@ TEXT.ko = {
   // what was talked about before
   past: '기록', pastWipe: '기록 모두 지우기', pastWiped: '모두 지웠습니다', pastKept: { off: '지금은 새 기록을 남기지 않습니다. 설정 > 일반에서 바꿀 수 있습니다.', text: '글만 이 PC에 저장합니다. 설정 > 일반에서 바꿀 수 있습니다.', photo: '글과 화면 캡처를 이 PC에 저장합니다. 설정 > 일반에서 바꿀 수 있습니다.' }, pastCount: (n) => (n ? `수정 사항 ${n}개` : '수정 사항 없음'), pastNone: '아직 기록이 없습니다. 대화를 끝내면 여기에 남습니다.', pastOff: '기록 남기기가 꺼져 있습니다. 설정 > 일반에서 켤 수 있습니다.', pastAsk: '기록을 모두 지울까요?', recordAsk: '이 기록을 지울까요?', forgetHint: '이 PC에서 지워지고 되돌릴 수 없습니다. 원래 AI 세션에는 영향이 없습니다.', recordDel: '지우기', recordGo: '이 세션과 다시 이야기하기', recordSaid: '작업 결과',
   outcomes: { none: '작업을 시작하지 않음', codex: 'Codex 앱으로 보냄', claude: 'Claude 앱에 붙여 넣도록 복사함', agy: 'Antigravity 앱에 붙여 넣도록 복사함', orca: 'Orca로 보냄', here: '이 프로그램에서 작업함', stopped: '작업을 멈춤', failed: '작업을 마치지 못함' },
-  updateNew: (v) => `새 버전 ${v}이 나왔습니다.`, updateGo: '업데이트', updateBusy: (p) => `업데이트를 받는 중 ${p}%`, updateFail: '업데이트하지 못했습니다. 잠시 뒤 다시 눌러 주세요.',
+  updateNew: (v) => `새 버전이 나왔습니다(${v}).`, updateGo: '업데이트', updateBusy: (p) => `업데이트를 받는 중 ${p}%. 다 받으면 Gariki가 잠깐 닫혔다가 저절로 다시 열립니다.`, updateLater: (v) => `새 버전(${v})을 받았습니다. Gariki를 닫으면 설치됩니다.`, updateFail: '업데이트하지 못했습니다. 잠시 뒤 다시 눌러 주세요.',
   // several screens, frames that were moved
   screens: '보여줄 화면 바꾸기', oneScreen: '하나만', manyScreens: '여러 개 함께', manyTitle: '여러 화면을 함께 보여 줄까요?', manyHint: '말할 때마다 고른 화면 수만큼 사진을 보냅니다. 화면이 많을수록 그 AI의 사용량이 더 나가고, 답이 조금 느려질 수 있습니다. 이 안내는 이번 한 번만 나옵니다.', manyOk: '함께 보여 주기', markMoved: '옮긴 자리를 다음 말과 함께 AI에게 전합니다. 원하는 것을 말씀하세요.',
   // a try before the first talk

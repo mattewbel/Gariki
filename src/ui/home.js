@@ -633,6 +633,6 @@ function guide() {
 }
 $('#howto').onclick = guide; $('#tryOpen').onclick = () => openTry(() => show('set'), L.close);
 
-pt.on('update', (u) => { $('#update').hidden = false; $('#update p').textContent = u.percent == null ? L.updateNew(u.version) : L.updateBusy(u.percent); });
+pt.on('update', (u) => { $('#update').hidden = false; $('#updateGo').disabled = u.percent != null; $('#update p').textContent = u.later ? L.updateLater(u.version) : u.percent == null ? L.updateNew(u.version) : L.updateBusy(u.percent); });
 $('#updateGo').onclick = async () => { $('#updateGo').disabled = true; $('#update p').textContent = L.updateBusy(0); try { await pt.call('update:install'); } catch { $('#update p').textContent = L.updateFail; $('#updateGo').disabled = false; } };
 pt.call('settings:get').then((s) => { S = s; $('#ver').textContent = `Gariki ${s.version}`; drawSettings(); if (s.guideSeen) { show('pick'); load(); } else openReady(); });

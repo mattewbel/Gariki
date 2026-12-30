@@ -62,4 +62,4 @@ npm install
 
 Build from a folder with a short path: the installer tool (NSIS) cannot open files whose full path is longer than about 260 characters.
 
-Update notices work only in installers built with a download address: add `build.publish` to package.json.
+Updates on Windows: the app reads `latest.yml` of the newest GitHub release (`build.publish` in package.json). Every release therefore needs three files from `dist`: the installer, its `.blockmap` and `latest.yml`. Without `latest.yml` nobody is told about the new version.
