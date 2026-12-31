@@ -183,7 +183,7 @@ class Voice {
 
   #event(m) {
     const type = m.type.replace(/^session\./, '');
-    if (type === 'input_transcript.added' || type === 'input_transcript.delta') { this.touch(); clearTimeout(this.again); if (this.due && this.since >= enough(this.due)) this.due = ''; if (!this.due && !this.saying) this.#sound(0); this.heard += m.item?.text ?? m.delta ?? ''; this.pending = Date.now(); clearTimeout(this.stuck); this.stuck = setTimeout(() => this.#take(), STUCK); if (this.#echo(this.heard, true)) return; this.onPoint(); this.onHeard(this.heard.trim()); }
+    if (type === 'input_transcript.added' || type === 'input_transcript.delta') { this.touch(); clearTimeout(this.again); if (this.due && this.since >= enough(this.due)) this.due = ''; if (!this.due && !this.saying) this.#sound(0); this.heard += m.item?.text ?? m.delta ?? ''; this.pending = Date.now(); clearTimeout(this.stuck); this.stuck = setTimeout(() => this.#take(), STUCK); if (this.#echo(this.heard, true)) return this.#picks(() => { if (this.heard.trim()) { this.onPoint(); this.onHeard(this.heard.trim()); } }); this.onPoint(); this.onHeard(this.heard.trim()); }
     else if (type === 'output_transcript.added' || type === 'output_transcript.delta') { this.touch(); if (!this.saying) this.#begin(); const t = m.item?.text ?? m.delta ?? ''; this.line += t; if (!this.owed) this.since += t.length; else { const n = begins(this.line.slice(this.owed.from), this.due), { due } = this; if (n) { this.due = ''; this.#free(); this.#watch(due); this.since = n; } } if ($('#speaker').volume) this.onSaid(this.line.trim()); }
     else if (type === 'turn.created') { if (m.turn.role === 'user') this.userTurn = m.turn.id; }
     else if (type === 'turn.done') { if (m.turn.role === 'assistant') { this.line = ''; this.saying = false; if (this.owed) { this.owed = null; this.#watch(this.due); } this.onSaid(null); this.onRead?.(); } }
@@ -192,7 +192,7 @@ class Voice {
       if (Date.now() < this.taken || (!turn && this.gave && letters(wrote) === letters(this.gave))) { this.taken = 0; this.gave = ''; return; } // settled() already handed these words over; what is heard now belongs to the next turn
       if (turn && turn === this.last && (turn !== this.userTurn || !this.heard.trim())) return; // these words are on their way already, and what is heard now belongs to the next turn
       this.last = turn;
-      if (this.#echo(this.heard)) { this.heard = this.line = ''; this.pending = 0; return; }
+      if (this.#echo(this.heard)) { const late = turn && turn === this.torn; this.#picks((text, sure) => this.onAsk(d.id, text, (late || !sure) && 'late')); this.heard = this.line = ''; this.pending = 0; return; }
       const own = this.heard.trim(), text = own || (this.mic && wrote);
       this.heard = this.line = ''; this.pending = 0;
       this.#sound(0);
@@ -222,7 +222,11 @@ class Voice {
   }
 
   // Did the line hear the voice of this PC from the speakers? Short words count only `yet`, while more may come: they may be the user's answer.
-  #echo(text, yet) { return !!this.own && (this.playing > 0 || Date.now() - (this.quietAt || 0) < 2500) && repeats(text, this.told, yet); }
+  // What is loud half a second after the last sound of ours is somebody speaking.
+  #echo(text, yet) { return !!this.own && !(!this.playing && this.loud > this.quietAt + 500) && (this.playing > 0 || Date.now() - (this.quietAt || 0) < 2500) && repeats(text, this.told, yet); }
+  // "Start the work" is an answer to "or start the work right away?", and made of the same words. An echo has the whole question, or is no clear answer.
+  // `sure`: they are not word for word in what we said. Else it may be a piece of the question after all, and must not start the work.
+  #picks(f) { const text = this.heard.trim(), sure = !letters(this.told).includes(letters(text)); if (text) pt.call('picks', text).then((yes) => { if (yes === true && this.live) f(text, sure); }, () => {}); }
   // Only the agent's words are heard. Whatever the voice says before they are here it makes up, even "I'll change it now".
   #sound(on, ms) { clearTimeout(this.freeing); const set = () => { $('#speaker').volume = this.own ? 0 : on; }; if (ms) this.freeing = setTimeout(set, ms); else set(); }
   #free(ms) { this.owed = null; this.#sound(1, ms); }
@@ -234,7 +238,7 @@ class Voice {
   }
   // The voice did not hand these words over: we do. Now and then it neither speaks nor hands over, and the user would wait for nothing.
   #take() {
-    if (this.#echo(this.heard)) { this.heard = ''; this.pending = 0; }
+    if (this.#echo(this.heard)) { const turn = this.userTurn; this.#picks((text) => { this.last = this.torn = turn; this.onAsk(null, text, 'late'); }); this.heard = ''; this.pending = 0; }
     const text = this.heard.trim();
     if (!text || Date.now() < this.taken) return;
     this.last = this.torn = this.userTurn; this.heard = ''; this.pending = 0;

@@ -5,7 +5,7 @@
 
 **화면을 짚고 말하면, 쓰던 코딩 AI가 고쳐요.** 가리키는 Codex(코덱스), Claude Code(클로드 코드), Antigravity(안티그래비티)와 함께 쓰는 무료 윈도우 앱이에요. 화면에 동그라미를 그리고 음성이나 글로 설명하면 AI가 헷갈리는 곳을 되묻고, 고칠 목록을 승인하기 전에는 파일을 바꾸지 않아요.
 
-**[1.0.2 Windows 다운로드](../../releases/latest/download/Gariki-Setup-1.0.2.exe)** · [최신 릴리스](../../releases/latest)<br>
+**[1.0.3 Windows 다운로드](../../releases/latest/download/Gariki-Setup-1.0.3.exe)** · [최신 릴리스](../../releases/latest)<br>
 [맥 시험판](#맥-시험판) · [사용 설명서](docs/manual.ko.md)
 
 Windows 10·11 (64비트) · macOS 13 이상 (시험판) · 가입, 광고, 추적 없음
@@ -25,7 +25,7 @@ Windows 10·11 (64비트) · macOS 13 이상 (시험판) · 가입, 광고, 추�
 ## 처음 설치한다면
 
 1. [Codex](https://learn.chatgpt.com/docs/codex/cli), [Claude Code](https://code.claude.com/docs/en/setup), [Antigravity](https://antigravity.google/download) 중 하나 이상을 설치하고 로그인해 두세요.
-2. 이 페이지 위의 **1.0.2 Windows 다운로드**를 눌러 파일을 열고 설치하세요. 서명이 없는 앱이라 “Windows의 PC 보호”가 뜰 수 있어요. 여기서 받은 파일이 맞으면 **추가 정보 → 실행**을 누르세요.
+2. 이 페이지 위의 **1.0.3 Windows 다운로드**를 눌러 파일을 열고 설치하세요. 서명이 없는 앱이라 “Windows의 PC 보호”가 뜰 수 있어요. 여기서 받은 파일이 맞으면 **추가 정보 → 실행**을 누르세요.
 3. 처음 켜면 버튼을 하나씩 눌러 보는 짧은 연습이 나와요. AI를 부르지 않아서 사용량이 들지 않아요.
 4. 작업하던 세션과 보여 줄 화면을 고르고 시작하세요. 이야기가 끝나면 **피드백 끝**을 누르고 목록을 확인해 승인하세요.
 
@@ -75,7 +75,7 @@ Windows 10·11 (64비트) · macOS 13 이상 (시험판) · 가입, 광고, 추�
 
 Windows PC에서 만들었고 **아직 실제 맥에서 켜 보지 못했어요.** 써 보신 결과를 [알려 주시면](../../issues) 큰 도움이 돼요.
 
-[애플 실리콘 (M1 이후)](../../releases/latest/download/Gariki-1.0.2-mac-apple-silicon.zip) · [인텔 맥](../../releases/latest/download/Gariki-1.0.2-mac-intel.zip)
+[애플 실리콘 (M1 이후)](../../releases/latest/download/Gariki-1.0.3-mac-apple-silicon.zip) · [인텔 맥](../../releases/latest/download/Gariki-1.0.3-mac-intel.zip)
 
 1. 압축을 풀고 Gariki를 **응용 프로그램** 폴더로 옮긴 다음 여세요.
 2. 막히면 **시스템 설정 → 개인정보 보호 및 보안** 아래쪽에서 **그래도 열기**를 누르세요.
@@ -121,7 +121,7 @@ GitHub에 올린 내용은 공개돼요. **설정 → 일반 → 문제 알릴 �
 
 [최신 릴리스](../../releases/latest)에 적힌 SHA-256과 받은 파일의 값을 비교하세요.
 
-    certutil -hashfile Gariki-Setup-1.0.2.exe SHA256
+    certutil -hashfile Gariki-Setup-1.0.3.exe SHA256
 
 [빌드와 테스트](docs/manual.md#development)
 

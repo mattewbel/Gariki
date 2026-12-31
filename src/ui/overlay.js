@@ -66,7 +66,8 @@ function lift() {
   const s = drawing; drawing = null;
   if (!s) return;
   const xs = s.pts.map((p) => p[0]), ys = s.pts.map((p) => p[1]), [l, r, t, b] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
-  if (r - l + b - t > 6) { strokes.push(s); s.ready = pt.call('stroke', s.entry, s.on, { x: (l + r) / 2, y: (t + b) / 2 }).then((v) => { s.view = v; }, () => {}); }
+  if (r - l + b - t <= 6) Object.assign(s, { tool: 'circle', pts: [[l - 20, t - 20], [l + 20, t + 20]] }); // only a click: a ring around that place
+  strokes.push(s); s.ready = pt.call('stroke', s.entry, s.on, { x: (l + r) / 2, y: (t + b) / 2 }).then((v) => { s.view = v; }, () => {});
   redraw();
 }
 // Which screens are shown now. What stood on one that is gone goes, and so do the marks where a window moved.

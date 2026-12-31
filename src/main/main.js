@@ -357,6 +357,7 @@ const api = {
   say: (id, text, item, to, typed, views, more, rough, moved, dark) => { if (typed) fb.point = null; fb.say(id, String(text), item && String(item), to, views, !!more, rough === 'late' ? rough : !!rough, moved, !!dark); },
   permit: (id, ok) => fb?.permit(id, ok),
   short: (text) => ['allow', 'deny', 'yes', 'no'].includes(intent(String(text), settings.all().lang)),
+  picks: (text) => !!fb?.picks(String(text)),
   share: (on, at) => fb.share(on && !(at <= left)), // pressed before they left the PC: off stays off
   shut: () => { fb.shut = true; },
   'voice:open': (sdp, listen) => { if (phase !== 'talk') throw new Error('closed'); return voice.open(sdp, path.join(shotsRoot(), 'voice'), (...a) => send(overlay, ...a), !!listen); },

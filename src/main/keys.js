@@ -7,17 +7,19 @@ let user32;
 const isDown = (vk) => ((user32 ??= require('koffi').load('user32.dll').func('int16 __stdcall GetAsyncKeyState(int vk)'))(vk) & 0x8000) !== 0;
 
 // Returns the function to call every few milliseconds. `tell(true)` after the key was held alone for a moment,
-// `tell(false)` when it is let go. Ctrl+C or Ctrl+click are meant for the app underneath and change nothing.
+// `tell(false)` when it is let go. Ctrl+C is meant for the app underneath and changes nothing. So does a click that came before the pen, but only until the button is up: the next one is for the pen.
 function holdWatch(name, tell, down = isDown, now = Date.now) {
   const [key, ...sides] = HOLD[name], mac = MAC && down === isDown && require('./mac'), held = () => (mac ? mac.held(name) : down(key));
   const more = () => { if (mac) return mac.others(name); for (let vk = 1; vk < 255; vk++) if (vk !== key && !sides.includes(vk) && down(vk)) return true; return false; };
+  const clicks = () => (mac ? mac.clicks() : down(1));
   let since = 0, on = false, other = false;
   return () => {
     if (!held()) { if (on) tell(false); since = 0; on = other = false; return; }
     if (on || other) return;
+    if (clicks()) { since = 0; return; }
     since ||= now();
     other = more();
-    if (!other && now() - since >= 250) { on = true; tell(true); }
+    if (!other && now() - since >= 120) { on = true; tell(true); }
   };
 }
 

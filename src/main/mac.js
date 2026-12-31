@@ -51,4 +51,5 @@ function others(name) {
   for (let k = 0; k < 127; k++) if (!SIDES.has(k) && api().key(0, k)) return true;
   return false;
 }
-module.exports = { trouble: () => trouble, windows, held, others };
+const clicks = () => api().button(0, 0);
+module.exports = { trouble: () => trouble, windows, held, others, clicks };

@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const { choice } = require('../src/main/permit');
 
 // The window's side of a call on the ChatGPT plan, with a pretend line.
 async function call(t) {
@@ -10,7 +11,7 @@ async function call(t) {
   class Peer { iceGatheringState = 'complete'; localDescription = { sdp: 'x' }; addTrack() { return {}; } createDataChannel() { return (this.dc = { readyState: 'open', send() {} }); } async createOffer() { return { sdp: 'a=rtpmap:111 opus/48000/2\r\na=fmtp:111 x\r\n' }; } async setLocalDescription(d) { Peer.offer = d; } async setRemoteDescription() {} async getStats() { return new Map(); } close() {} constructor() { Peer.last = this; } }
   class Ac { createMediaStreamDestination() { return { stream: { getAudioTracks: () => [{}] } }; } }
   class Source { connect() {} start() {} }
-  const ctx = vm.createContext({ RTCPeerConnection: Peer, AudioContext: Ac, ConstantSourceNode: Source, setTimeout, clearTimeout, setInterval, clearInterval, console, crypto, S: { quiet: 3 }, $: () => speaker, pt: { on() {}, call: async (n, x) => { if (n === 'voice:say') said.push(x); return 'sdp'; } } });
+  const ctx = vm.createContext({ RTCPeerConnection: Peer, AudioContext: Ac, ConstantSourceNode: Source, setTimeout, clearTimeout, setInterval, clearInterval, console, crypto, S: { quiet: 3 }, $: () => speaker, pt: { on() {}, call: async (n, x) => { if (n === 'voice:say') said.push(x); return n === 'picks' ? !!choice(x, 'ko') : 'sdp'; } } });
   const Voice = vm.runInContext(`${fs.readFileSync(path.join(__dirname, '../src/ui/voice.js'), 'utf8')};Voice`, ctx), none = () => {};
   const v = new Voice({ onState: none, onHeard: none, onPoint: none, onSaid: none, onAsk: (id, text) => asked.push([id, text]), onLevel: none, onEcho: none, waits: () => false });
   await v.open('subscription', false); t.after(() => v.close());
@@ -124,4 +125,15 @@ test('the voice of this PC reads in a plan call: the line stays silent, and our 
   c.user('아니 반지부터 보자', 'u2'); assert.equal(heard.length, 1); c.hands('d2', 'u2'); assert.deepEqual(c.asked, [['d2', '아니 반지부터 보자']]);
   c.v.expect('네, 그대로 둘게요.'); c.user('네', 'u3'); assert.equal(heard.length, 1, 'more may come'); c.hands('d3', 'u3'); assert.deepEqual(c.asked.at(-1), ['d3', '네'], 'a short answer is theirs');
   c.v.playing = 0; c.v.quietAt = Date.now() - 5000; c.user('벨트는 그대로 두면', 'u4'); c.hands('d4', 'u4'); assert.equal(c.asked.length, 3, 'long after it: the user repeats it');
+});
+
+test('how to end can be answered while the question is still being read, with the words of the question', async (t) => {
+  const c = await call(t), heard = [], asks = [], tell = '최종 목록을 보여드릴까요? 아니면 바로 작업에 들어갈까요?'; c.v.onHeard = (x) => heard.push(x); c.v.onAsk = (id, ...a) => asks.push([id, ...a.map((x) => x || false)]); c.v.own = true;
+  c.v.expect(tell); c.v.playing = 1;
+  c.user('바로 작업에 들어가자', 'u1'); await wait(5); assert.deepEqual(heard, ['바로 작업에 들어가자'], 'it stops the voice at once');
+  c.hands('d1', 'u1'); await wait(5); assert.deepEqual(asks, [['d1', '바로 작업에 들어가자', false]]);
+  c.user('바로 작업', 'u2'); c.hands('d2', 'u2'); await wait(5); assert.deepEqual(asks.at(-1), ['d2', '바로 작업', 'late'], 'word for word in the question: opens the list, starts nothing');
+  for (const [i, x] of [tell, '아니면 바로 작업에 들어갈까요?', '바로 작업에 들어갈까요', '최종 목록을 보여드릴까요'].entries()) { c.user(x, `e${i}`); c.hands(`x${i}`, `e${i}`); }
+  await wait(5); assert.equal(asks.length, 2, 'an echo of the question answers nothing'); assert.equal(heard.length, 1);
+  c.v.playing = 0; c.v.quietAt = Date.now() - 1500; c.v.loud = Date.now() - 300; c.user('바로 작업', 'u3'); c.hands('d3', 'u3'); assert.deepEqual(asks.at(-1), ['d3', '바로 작업', false], 'said after the question');
 });

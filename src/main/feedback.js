@@ -62,6 +62,8 @@ class Feedback {
     if (this.set.finish === 'list') return this.ui.finish(false);
     this.ending = { open: true, list: new Map(this.#agreed().map((x) => [x.id, x.text])), asks: new Set(this.list.filter((x) => x.status === 'asking').map((x) => x.id)) }; this.#tell(say(this.lang)[again ? 'which' : 'end']);
   }
+  // Is this a clear answer to our question how to end? Such words sound like the question itself, see #echo in ui/voice.js.
+  picks(text) { return !!this.ending?.open && !!choice(text, this.lang); }
   #agreed() { return this.list.filter((x) => x.status === 'agreed'); }
   // `now`: start with what was agreed, without showing the list first. Only when all of it was agreed before we asked: else they look at it first.
   // `look`: something they said may be missing from the list or was said together with a "start". `shut`: they pressed the button, which always shows the list.

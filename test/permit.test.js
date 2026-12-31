@@ -81,10 +81,11 @@ test('a command is explained by everything it does, and never called harmless wh
 });
 test('the pen comes only when the key is held alone, and goes when it is let go', () => {
   const keys = new Set(), told = []; let t = 1; const look = holdWatch('Control', (on) => told.push(on), (vk) => keys.has(vk), () => t), at = (ms) => { t += ms; look(); };
-  keys.add(0x11).add(0xa2); at(0); at(100); assert.deepEqual(told, [], 'a short press'); at(200); at(200); assert.deepEqual(told, [true]);
+  keys.add(0x11).add(0xa2); at(0); at(60); assert.deepEqual(told, [], 'a short press'); at(60); at(200); assert.deepEqual(told, [true]);
   keys.clear(); at(30); assert.deepEqual(told, [true, false]);
   keys.add(0x11).add(0xa2); at(0); keys.add(0x43); at(100); keys.delete(0x43); at(400); assert.deepEqual(told, [true, false], 'Ctrl+C'); keys.clear(); at(30);
   keys.add(0x11).add(1); at(0); at(400); assert.deepEqual(told, [true, false], 'Ctrl+click');
+  keys.delete(1); at(30); at(120); assert.deepEqual(told, [true, false, true], 'the next click of the same press is for the pen'); keys.add(1); at(30); assert.equal(told.length, 3, 'drawing'); keys.clear(); at(30); assert.equal(told.at(-1), false);
 });
 test('a shortcut needs two of Ctrl, Alt and Shift', () => {
   for (const k of ['Control+Alt+D', 'Control+Shift+F9', 'Alt+Shift+1']) assert.ok(SHORTCUT.test(k), k);
@@ -366,7 +367,7 @@ test('"start now" shows the list first whenever something they said may be missi
   t.f.say(null, '아직 시작하지 말고 목록 먼저 보여줘', '2', 0, undefined, true); t.f.say(null, '바로 작업해 줘'); await t.f.running; await tick(); assert.deepEqual(last(t), ['finish', false]);
   // The button was pressed while "start now, no wait" was still being recognised.
   t = make(''); t.f.ending = open(); t.f.shut = true; t.f.say(null, '바로 작업해 줘'); assert.deepEqual(last(t), ['finish', false]);
-  t = make(''); t.f.ending = open(); t.f.say(null, '바로 작업해 줘'); assert.deepEqual(last(t), ['finish', true], 'and without any of that it starts');
+  t = make(''); assert.equal(t.f.picks('바로 작업해 줘'), false, 'nobody asked'); t.f.ending = open(); assert.equal(t.f.picks('바로 작업해 줘'), true); assert.equal(t.f.picks('바로 작업에 들어갈까요'), false, 'our own question'); t.f.say(null, '바로 작업해 줘'); assert.deepEqual(last(t), ['finish', true], 'and without any of that it starts');
 });
 
 test('every language says who sums up the session', () => {
